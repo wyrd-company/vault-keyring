@@ -1,0 +1,760 @@
+{
+  "$schema": "https://commonclischema.org/draft/2026-04/schema",
+  "commands": [
+    {
+      "examples": [
+        "vault-keyring register"
+      ],
+      "mode": "non-interactive",
+      "name": "register",
+      "options": [
+        {
+          "description": "Print help (see more with '--help')",
+          "flags": [
+            "--help",
+            "-h"
+          ],
+          "kind": "flag",
+          "name": "help",
+          "required": false
+        }
+      ],
+      "output": {
+        "exit-codes": [
+          {
+            "code": 0,
+            "meaning": "The keyring is registered, and the bus starts it at the first request."
+          },
+          {
+            "code": 1,
+            "meaning": "It could not be registered; the reason is on standard error, and nothing was changed unless it says so."
+          },
+          {
+            "code": 2,
+            "meaning": "The command line or the configuration is wrong."
+          }
+        ]
+      },
+      "summary": "Make this the keyring of the session bus, from the configuration files. Safe to run again"
+    },
+    {
+      "examples": [
+        "vault-keyring serve",
+        "vault-keyring serve --config config.yml --idle-timeout 1h"
+      ],
+      "mode": "non-interactive",
+      "name": "serve",
+      "options": [
+        {
+          "description": "Read this file in place of the default ones. Also `VAULT_KEYRING_CONFIG`",
+          "env-vars": [
+            "VAULT_KEYRING_CONFIG"
+          ],
+          "flags": [
+            "--config",
+            "-c"
+          ],
+          "kind": "option",
+          "name": "config",
+          "required": false,
+          "value": {
+            "type": "path"
+          }
+        },
+        {
+          "description": "How long the process stays after the last request, when no program is using it",
+          "env-vars": [
+            "VAULT_KEYRING_IDLE_TIMEOUT"
+          ],
+          "flags": [
+            "--idle-timeout"
+          ],
+          "kind": "option",
+          "name": "idle-timeout",
+          "required": false,
+          "value": {
+            "type": "duration"
+          }
+        },
+        {
+          "description": "The mount path of a KV version 2 secrets engine",
+          "env-vars": [
+            "VAULT_KEYRING_PRIVATE_MOUNT"
+          ],
+          "flags": [
+            "--private-mount"
+          ],
+          "kind": "option",
+          "name": "private-mount",
+          "required": false,
+          "value": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "The path of the store under the mount",
+          "env-vars": [
+            "VAULT_KEYRING_PRIVATE_PATH"
+          ],
+          "flags": [
+            "--private-path"
+          ],
+          "kind": "option",
+          "name": "private-path",
+          "required": false,
+          "value": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "How long one request to OpenBao may take",
+          "env-vars": [
+            "VAULT_KEYRING_REQUEST_TIMEOUT"
+          ],
+          "flags": [
+            "--request-timeout"
+          ],
+          "kind": "option",
+          "name": "request-timeout",
+          "required": false,
+          "value": {
+            "type": "duration"
+          }
+        },
+        {
+          "description": "The OpenBao server: an `http://` or `https://` URL, or `unix://` followed by the path of a Unix socket",
+          "env-vars": [
+            "VAULT_KEYRING_VAULT_ADDRESS",
+            "BAO_ADDR",
+            "VAULT_ADDR"
+          ],
+          "flags": [
+            "--vault-address"
+          ],
+          "kind": "option",
+          "name": "vault-address",
+          "required": false,
+          "value": {
+            "type": "url"
+          }
+        },
+        {
+          "description": "`none` for a socket that authenticates its caller, or `token` for a token",
+          "env-vars": [
+            "VAULT_KEYRING_VAULT_AUTH_MODE"
+          ],
+          "flags": [
+            "--vault-auth-mode"
+          ],
+          "kind": "option",
+          "name": "vault-auth-mode",
+          "required": false,
+          "value": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "A command whose standard output, trimmed, is the secret. A non-zero exit fails",
+          "env-vars": [
+            "VAULT_KEYRING_VAULT_AUTH_TOKEN_COMMAND"
+          ],
+          "flags": [
+            "--vault-auth-token-command"
+          ],
+          "kind": "option",
+          "name": "vault-auth-token-command",
+          "required": false,
+          "value": {
+            "type": "json"
+          }
+        },
+        {
+          "description": "A file whose contents, less a trailing newline, are the secret",
+          "env-vars": [
+            "VAULT_KEYRING_VAULT_AUTH_TOKEN_FILE"
+          ],
+          "flags": [
+            "--vault-auth-token-file"
+          ],
+          "kind": "option",
+          "name": "vault-auth-token-file",
+          "required": false,
+          "value": {
+            "type": "path"
+          }
+        },
+        {
+          "description": "How long `command` may run",
+          "env-vars": [
+            "VAULT_KEYRING_VAULT_AUTH_TOKEN_TIMEOUT"
+          ],
+          "flags": [
+            "--vault-auth-token-timeout"
+          ],
+          "kind": "option",
+          "name": "vault-auth-token-timeout",
+          "required": false,
+          "value": {
+            "type": "duration"
+          }
+        },
+        {
+          "description": "A PEM file of the certificate authorities that an `https://` server's certificate is checked against, in place of the system's. Not used for a Unix socket",
+          "env-vars": [
+            "VAULT_KEYRING_VAULT_CA_FILE"
+          ],
+          "flags": [
+            "--vault-ca-file"
+          ],
+          "kind": "option",
+          "name": "vault-ca-file",
+          "required": false,
+          "value": {
+            "type": "path"
+          }
+        },
+        {
+          "description": "The OpenBao namespace, sent as `X-Vault-Namespace`",
+          "env-vars": [
+            "VAULT_KEYRING_VAULT_NAMESPACE"
+          ],
+          "flags": [
+            "--vault-namespace"
+          ],
+          "kind": "option",
+          "name": "vault-namespace",
+          "required": false,
+          "value": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "Print help (see more with '--help')",
+          "flags": [
+            "--help",
+            "-h"
+          ],
+          "kind": "flag",
+          "name": "help",
+          "required": false
+        }
+      ],
+      "output": {
+        "exit-codes": [
+          {
+            "code": 0,
+            "meaning": "Nothing used the keyring for the idle timeout, or the bus closed."
+          },
+          {
+            "code": 1,
+            "meaning": "The keyring could not start, or failed; the reason is on standard error."
+          },
+          {
+            "code": 2,
+            "meaning": "The command line or the configuration is wrong."
+          }
+        ]
+      },
+      "summary": "Answer programs on the session bus until none has used the keyring for a while. The bus runs this"
+    },
+    {
+      "mode": "non-interactive",
+      "name": "config",
+      "options": [
+        {
+          "description": "Print help",
+          "flags": [
+            "--help",
+            "-h"
+          ],
+          "kind": "flag",
+          "name": "help",
+          "required": false
+        }
+      ],
+      "subcommands": [
+        {
+          "examples": [
+            "vault-keyring config validate",
+            "vault-keyring config validate --config config.yml --json"
+          ],
+          "mode": "non-interactive",
+          "name": "validate",
+          "options": [
+            {
+              "description": "Read this file in place of the default ones. Also `VAULT_KEYRING_CONFIG`",
+              "env-vars": [
+                "VAULT_KEYRING_CONFIG"
+              ],
+              "flags": [
+                "--config",
+                "-c"
+              ],
+              "kind": "option",
+              "name": "config",
+              "required": false,
+              "value": {
+                "type": "path"
+              }
+            },
+            {
+              "description": "Print the result as one JSON object",
+              "flags": [
+                "--json"
+              ],
+              "kind": "flag",
+              "name": "json",
+              "required": false
+            },
+            {
+              "description": "How long the process stays after the last request, when no program is using it",
+              "env-vars": [
+                "VAULT_KEYRING_IDLE_TIMEOUT"
+              ],
+              "flags": [
+                "--idle-timeout"
+              ],
+              "kind": "option",
+              "name": "idle-timeout",
+              "required": false,
+              "value": {
+                "type": "duration"
+              }
+            },
+            {
+              "description": "The mount path of a KV version 2 secrets engine",
+              "env-vars": [
+                "VAULT_KEYRING_PRIVATE_MOUNT"
+              ],
+              "flags": [
+                "--private-mount"
+              ],
+              "kind": "option",
+              "name": "private-mount",
+              "required": false,
+              "value": {
+                "type": "string"
+              }
+            },
+            {
+              "description": "The path of the store under the mount",
+              "env-vars": [
+                "VAULT_KEYRING_PRIVATE_PATH"
+              ],
+              "flags": [
+                "--private-path"
+              ],
+              "kind": "option",
+              "name": "private-path",
+              "required": false,
+              "value": {
+                "type": "string"
+              }
+            },
+            {
+              "description": "How long one request to OpenBao may take",
+              "env-vars": [
+                "VAULT_KEYRING_REQUEST_TIMEOUT"
+              ],
+              "flags": [
+                "--request-timeout"
+              ],
+              "kind": "option",
+              "name": "request-timeout",
+              "required": false,
+              "value": {
+                "type": "duration"
+              }
+            },
+            {
+              "description": "The OpenBao server: an `http://` or `https://` URL, or `unix://` followed by the path of a Unix socket",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_ADDRESS",
+                "BAO_ADDR",
+                "VAULT_ADDR"
+              ],
+              "flags": [
+                "--vault-address"
+              ],
+              "kind": "option",
+              "name": "vault-address",
+              "required": false,
+              "value": {
+                "type": "url"
+              }
+            },
+            {
+              "description": "`none` for a socket that authenticates its caller, or `token` for a token",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_AUTH_MODE"
+              ],
+              "flags": [
+                "--vault-auth-mode"
+              ],
+              "kind": "option",
+              "name": "vault-auth-mode",
+              "required": false,
+              "value": {
+                "type": "string"
+              }
+            },
+            {
+              "description": "A command whose standard output, trimmed, is the secret. A non-zero exit fails",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_AUTH_TOKEN_COMMAND"
+              ],
+              "flags": [
+                "--vault-auth-token-command"
+              ],
+              "kind": "option",
+              "name": "vault-auth-token-command",
+              "required": false,
+              "value": {
+                "type": "json"
+              }
+            },
+            {
+              "description": "A file whose contents, less a trailing newline, are the secret",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_AUTH_TOKEN_FILE"
+              ],
+              "flags": [
+                "--vault-auth-token-file"
+              ],
+              "kind": "option",
+              "name": "vault-auth-token-file",
+              "required": false,
+              "value": {
+                "type": "path"
+              }
+            },
+            {
+              "description": "How long `command` may run",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_AUTH_TOKEN_TIMEOUT"
+              ],
+              "flags": [
+                "--vault-auth-token-timeout"
+              ],
+              "kind": "option",
+              "name": "vault-auth-token-timeout",
+              "required": false,
+              "value": {
+                "type": "duration"
+              }
+            },
+            {
+              "description": "A PEM file of the certificate authorities that an `https://` server's certificate is checked against, in place of the system's. Not used for a Unix socket",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_CA_FILE"
+              ],
+              "flags": [
+                "--vault-ca-file"
+              ],
+              "kind": "option",
+              "name": "vault-ca-file",
+              "required": false,
+              "value": {
+                "type": "path"
+              }
+            },
+            {
+              "description": "The OpenBao namespace, sent as `X-Vault-Namespace`",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_NAMESPACE"
+              ],
+              "flags": [
+                "--vault-namespace"
+              ],
+              "kind": "option",
+              "name": "vault-namespace",
+              "required": false,
+              "value": {
+                "type": "string"
+              }
+            },
+            {
+              "description": "Print help (see more with '--help')",
+              "flags": [
+                "--help",
+                "-h"
+              ],
+              "kind": "flag",
+              "name": "help",
+              "required": false
+            }
+          ],
+          "output": {
+            "exit-codes": [
+              {
+                "code": 0,
+                "meaning": "The configuration is valid."
+              },
+              {
+                "code": 2,
+                "meaning": "The command line or the configuration is wrong."
+              }
+            ]
+          },
+          "summary": "Check the configuration: each file, environment variable and flag on its own, then the merged result. Reads no secret and does not contact OpenBao"
+        },
+        {
+          "examples": [
+            "vault-keyring config show"
+          ],
+          "mode": "non-interactive",
+          "name": "show",
+          "options": [
+            {
+              "description": "Read this file in place of the default ones. Also `VAULT_KEYRING_CONFIG`",
+              "env-vars": [
+                "VAULT_KEYRING_CONFIG"
+              ],
+              "flags": [
+                "--config",
+                "-c"
+              ],
+              "kind": "option",
+              "name": "config",
+              "required": false,
+              "value": {
+                "type": "path"
+              }
+            },
+            {
+              "description": "Print the result as one JSON object",
+              "flags": [
+                "--json"
+              ],
+              "kind": "flag",
+              "name": "json",
+              "required": false
+            },
+            {
+              "description": "How long the process stays after the last request, when no program is using it",
+              "env-vars": [
+                "VAULT_KEYRING_IDLE_TIMEOUT"
+              ],
+              "flags": [
+                "--idle-timeout"
+              ],
+              "kind": "option",
+              "name": "idle-timeout",
+              "required": false,
+              "value": {
+                "type": "duration"
+              }
+            },
+            {
+              "description": "The mount path of a KV version 2 secrets engine",
+              "env-vars": [
+                "VAULT_KEYRING_PRIVATE_MOUNT"
+              ],
+              "flags": [
+                "--private-mount"
+              ],
+              "kind": "option",
+              "name": "private-mount",
+              "required": false,
+              "value": {
+                "type": "string"
+              }
+            },
+            {
+              "description": "The path of the store under the mount",
+              "env-vars": [
+                "VAULT_KEYRING_PRIVATE_PATH"
+              ],
+              "flags": [
+                "--private-path"
+              ],
+              "kind": "option",
+              "name": "private-path",
+              "required": false,
+              "value": {
+                "type": "string"
+              }
+            },
+            {
+              "description": "How long one request to OpenBao may take",
+              "env-vars": [
+                "VAULT_KEYRING_REQUEST_TIMEOUT"
+              ],
+              "flags": [
+                "--request-timeout"
+              ],
+              "kind": "option",
+              "name": "request-timeout",
+              "required": false,
+              "value": {
+                "type": "duration"
+              }
+            },
+            {
+              "description": "The OpenBao server: an `http://` or `https://` URL, or `unix://` followed by the path of a Unix socket",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_ADDRESS",
+                "BAO_ADDR",
+                "VAULT_ADDR"
+              ],
+              "flags": [
+                "--vault-address"
+              ],
+              "kind": "option",
+              "name": "vault-address",
+              "required": false,
+              "value": {
+                "type": "url"
+              }
+            },
+            {
+              "description": "`none` for a socket that authenticates its caller, or `token` for a token",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_AUTH_MODE"
+              ],
+              "flags": [
+                "--vault-auth-mode"
+              ],
+              "kind": "option",
+              "name": "vault-auth-mode",
+              "required": false,
+              "value": {
+                "type": "string"
+              }
+            },
+            {
+              "description": "A command whose standard output, trimmed, is the secret. A non-zero exit fails",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_AUTH_TOKEN_COMMAND"
+              ],
+              "flags": [
+                "--vault-auth-token-command"
+              ],
+              "kind": "option",
+              "name": "vault-auth-token-command",
+              "required": false,
+              "value": {
+                "type": "json"
+              }
+            },
+            {
+              "description": "A file whose contents, less a trailing newline, are the secret",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_AUTH_TOKEN_FILE"
+              ],
+              "flags": [
+                "--vault-auth-token-file"
+              ],
+              "kind": "option",
+              "name": "vault-auth-token-file",
+              "required": false,
+              "value": {
+                "type": "path"
+              }
+            },
+            {
+              "description": "How long `command` may run",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_AUTH_TOKEN_TIMEOUT"
+              ],
+              "flags": [
+                "--vault-auth-token-timeout"
+              ],
+              "kind": "option",
+              "name": "vault-auth-token-timeout",
+              "required": false,
+              "value": {
+                "type": "duration"
+              }
+            },
+            {
+              "description": "A PEM file of the certificate authorities that an `https://` server's certificate is checked against, in place of the system's. Not used for a Unix socket",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_CA_FILE"
+              ],
+              "flags": [
+                "--vault-ca-file"
+              ],
+              "kind": "option",
+              "name": "vault-ca-file",
+              "required": false,
+              "value": {
+                "type": "path"
+              }
+            },
+            {
+              "description": "The OpenBao namespace, sent as `X-Vault-Namespace`",
+              "env-vars": [
+                "VAULT_KEYRING_VAULT_NAMESPACE"
+              ],
+              "flags": [
+                "--vault-namespace"
+              ],
+              "kind": "option",
+              "name": "vault-namespace",
+              "required": false,
+              "value": {
+                "type": "string"
+              }
+            },
+            {
+              "description": "Print help (see more with '--help')",
+              "flags": [
+                "--help",
+                "-h"
+              ],
+              "kind": "flag",
+              "name": "help",
+              "required": false
+            }
+          ],
+          "output": {
+            "exit-codes": [
+              {
+                "code": 0,
+                "meaning": "The configuration was printed."
+              },
+              {
+                "code": 2,
+                "meaning": "The command line or the configuration is wrong."
+              }
+            ]
+          },
+          "summary": "Print the merged configuration and where each value came from. Never prints a secret, and reads none"
+        }
+      ],
+      "summary": "Check or print the configuration"
+    }
+  ],
+  "global-options": [
+    {
+      "description": "Print help (see more with '--help')",
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "kind": "flag",
+      "name": "help",
+      "required": false
+    },
+    {
+      "description": "Print version",
+      "flags": [
+        "--version",
+        "-V"
+      ],
+      "kind": "flag",
+      "name": "version",
+      "required": false
+    }
+  ],
+  "notes": [
+    "Generated from the program's command line. `task docs:generate` rewrites it, and a test fails when the two differ.",
+    "The settings' flags and environment variables are derived from docs/specifications/configuration.schema.json, as docs/specifications/configuration.yml says."
+  ],
+  "tool": {
+    "mode": "non-interactive",
+    "name": "vault-keyring",
+    "summary": "A Linux keyring that keeps its entries in OpenBao or HashiCorp Vault"
+  }
+}

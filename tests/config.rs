@@ -71,7 +71,7 @@ fn with(extra: &str) -> String {
 #[test]
 fn the_committed_example_loads() {
     let mut machine = Machine::new(None, None);
-    machine.inputs.config_path = Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/examples/config.yml"));
+    machine.inputs.config_path = Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/user/examples/config.yml"));
     let config = machine.load();
     assert_eq!(config.shared[0].name, "alice");
     assert_eq!((config.idle_timeout, config.request_timeout), (Duration::from_secs(60), Duration::from_secs(5)));

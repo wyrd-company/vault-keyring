@@ -1,6 +1,6 @@
 $schema: https://refinery.systems/ontology/specification
 description: |-
-  Defines how vault-keyring is configured. `docs/specifications/configuration.schema.json` is the raw definition: every setting, its type, its default and whether it is required. A copyable example is `docs/examples/config.yml`.
+  Defines how vault-keyring is configured. `docs/specifications/configuration.schema.json` is the raw definition: every setting, its type, its default and whether it is required. A copyable example is `docs/user/examples/config.yml`.
 
   Files. `/etc/vault-keyring/config.yml`, then `$XDG_CONFIG_HOME/vault-keyring/config.yml`, with `~/.config` in place of `$XDG_CONFIG_HOME` when it is unset, empty or relative. `--config <path>` (`-c`) or `VAULT_KEYRING_CONFIG` names one file in place of these, and the flag wins over the variable. A named file that is missing is an error; a missing default file is skipped.
 
@@ -17,7 +17,7 @@ description: |-
   Validation. Each file, the environment and the command line are validated on their own before they are merged, and then the merged result as a whole. Every problem is reported at once, with the setting and where its value came from. A problem never quotes a file, neither a value nor a name that is not a setting, because a token can be anywhere in a malformed one. For a setting that does not exist it lists those that do. An address with a user name or password is refused in every layer, also when a higher layer replaces it. When the authentication and the address belong to different servers, the problem names the sources of both addresses and neither address.
 format: json-schema
 validation-criteria: |-
-  A test loads `docs/examples/config.yml`. A test shows that the names of variables are unique and that the literal token has no flag.
+  A test loads `docs/user/examples/config.yml`. A test shows that the names of variables are unique and that the literal token has no flag.
 
   Tests show each layer overriding the one below it, every problem reported together with its source, `register` refusing files that are complete only with the shell's variables, and a token refused for a server that it was not set for, including a token variable whose own address variable names another server. A test shows that no problem repeats a token that is out of place.
 

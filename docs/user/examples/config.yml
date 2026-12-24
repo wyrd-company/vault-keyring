@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../specifications/configuration.schema.json
+# yaml-language-server: $schema=../schemas/configuration.schema.json
 vault:
   # A Unix socket, or a URL such as https://openbao.example.com:8200.
   address: unix:///run/openbao/bao.sock

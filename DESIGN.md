@@ -137,6 +137,7 @@ Lines are `stroke` wide in the logo and `stroke-tile` wide in the favicon, with 
 - **Logo.** `docs/user/assets/logo.svg` and `logo-dark.svg`, on a transparent background.
 - **Favicon.** `docs/user/assets/favicon.svg`: the ring, one key and the vault, with a dot for the wheel, so that it reads at 16 pixels.
 - **Social image.** `docs/user/assets/social-image.png`, which wyrd.foo shows when a page is shared.
+- **Diagram.** `docs/user/assets/stores.png`, the picture in the documentation of private and shared stores. The accent marks what is shared.
 - **Social preview.** `docs/brand/social-preview.png` and `social-preview-dark.png`, for the social preview in the repository's GitHub settings. GitHub takes one image, uploaded by hand.
 
 ## Do's and Don'ts
