@@ -246,39 +246,36 @@ async fn it_exits_once_a_program_that_left_everything_open_has_gone() {
     assert_eq!(tokio::time::timeout(LONG, serving).await.expect("it exits").unwrap().unwrap(), Ended::Idle);
 }
 
-/// Requests keep arriving at the moment the process decides to exit. Each one
-/// is answered, by the process or by the bus once the name is free, and none
-/// opens a session that the next process would not know.
+/// Requests arrive around the moment the process decides to exit. Each one is
+/// answered, and none opens a session that the next process would not know.
+/// Only the leaving process says to try again, so that answer shows that the
+/// request reached it after it had decided; the bus answers differently once
+/// the name is free.
 #[tokio::test]
 async fn no_request_is_lost_while_it_exits() {
     let bus = Bus::start().await;
     let store = MemoryStore::default();
     let client = bus.connect().await;
-    let mut refused = 0;
-    for round in 0..40u64 {
-        let idle = Duration::from_millis(10);
+    let idle = Duration::from_millis(10);
+    let mut while_leaving = 0;
+    for round in 0..400u64 {
+        if while_leaving == 3 {
+            return;
+        }
         let serving = bus.serve(&store, idle).await;
-        tokio::time::sleep(idle - Duration::from_millis(5) + Duration::from_micros(round * 250)).await;
+        tokio::time::sleep(idle / 2 + Duration::from_micros(round % 40 * 250)).await;
         let session = tokio::time::timeout(Duration::from_secs(5), open_session(&client)).await.expect("the request is answered");
-        match session {
+        match session.map_err(error_name) {
             Ok(session) => {
-                assert!(!serving.is_finished());
-                let close =
-                    client.call_method(Some(BUS_NAME), session.as_str(), Some("org.freedesktop.Secret.Session"), "Close", &()).await;
-                close.expect("the session is still known");
+                let close = Some("org.freedesktop.Secret.Session");
+                client.call_method(Some(BUS_NAME), session.as_str(), close, "Close", &()).await.expect("the session is still known");
             }
-            Err(error) => {
-                let name = error_name(error);
-                assert!(
-                    ["org.freedesktop.DBus.Error.Failed", "org.freedesktop.DBus.Error.ServiceUnknown"].contains(&name.as_str()),
-                    "{name}"
-                );
-                refused += 1;
-            }
+            Err(name) if name == "org.freedesktop.DBus.Error.Failed" => while_leaving += 1,
+            Err(name) => assert_eq!(name, "org.freedesktop.DBus.Error.ServiceUnknown", "the request was lost"),
         }
         tokio::time::timeout(LONG, serving).await.expect("it exits").unwrap().unwrap();
     }
-    assert!(refused > 0, "no request arrived while it was exiting, so nothing was tested");
+    panic!("only {while_leaving} requests arrived while it was leaving, so nothing was tested");
 }
 
 #[tokio::test]
