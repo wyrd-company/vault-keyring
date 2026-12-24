@@ -3,5 +3,6 @@
 
 pub mod config;
 pub mod item;
+pub mod keyring;
 pub mod store;
 pub mod vault;
