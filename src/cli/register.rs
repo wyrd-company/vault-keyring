@@ -48,6 +48,14 @@ async fn register(data_dir: Option<PathBuf>) -> Result<(), String> {
     let contents = format!("[D-BUS Service]\nName={BUS_NAME}\nExec={} serve\n", quoted(&program)?);
     write(&file, &contents).map_err(|error| format!("cannot write {}: {error}", file.display()))?;
     call(&bus, "ReloadConfig", &()).await?;
+    if running {
+        // The bus starts nothing while there is one, so nothing shows what it
+        // will start next.
+        println!("Wrote {}.", file.display());
+        println!("A {PROGRAM} process is running. It keeps its settings until it exits.");
+        println!("The registration is not checked: run `{PROGRAM} register` again once that process has exited.");
+        return Ok(());
+    }
     prove(&bus, &program).await.map_err(|error| {
         format!(
             "{} was written, and {error}. The bus reads `dbus-1/services` in the XDG_DATA_HOME it was started with, or else in `.local/share` in the home directory of the user's account.",
@@ -56,16 +64,12 @@ async fn register(data_dir: Option<PathBuf>) -> Result<(), String> {
     })?;
 
     println!("The session bus now starts {} as the keyring.", program.display());
-    if running {
-        println!("A {PROGRAM} process is running. It keeps its settings until it exits.");
-    }
     Ok(())
 }
 
 /// Has the bus start the keyring, and checks that it started this program.
 /// Nothing else shows which service file it uses, or that the program runs in
-/// the environment of the bus. A process that was already running answers for
-/// the bus only when it is this same program.
+/// the environment of the bus. No process may be running yet.
 async fn prove(bus: &Connection, program: &Path) -> Result<(), String> {
     call(bus, "StartServiceByName", &(BUS_NAME, 0u32)).await?;
     match owner(bus).await? {

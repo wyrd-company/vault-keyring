@@ -100,8 +100,21 @@ def test_register_is_safe_to_repeat_and_says_when_a_process_keeps_its_settings(m
     assert "keeps its settings" not in machine.register().stdout
     first = service_file(machine).read_text()
     assert f"Name={BUS_NAME}\nExec=/usr/local/bin/vault-keyring serve\n" in first
-    assert "keeps its settings until it exits" in machine.register().stdout
+    again = machine.register().stdout
+    assert "keeps its settings until it exits" in again and "not checked" in again
     assert service_file(machine).read_text() == first
+
+
+def test_register_claims_nothing_about_the_bus_while_a_process_runs(machines, tmp_path):
+    machine = machines("one", idle="1s")
+    config = tmp_path / "elsewhere/vault-keyring/config.yml"
+    config.parent.mkdir(parents=True)
+    machine.config.rename(config)
+    env = {"XDG_CONFIG_HOME": str(tmp_path / "elsewhere")}
+    result = machine.run("vault-keyring", "register", env=env)
+    assert "not checked" in result.stdout and "now starts" not in result.stdout
+    wait_until(lambda: not machine.has_process(), "the running process has exited")
+    assert machine.run("vault-keyring", "register", env=env, ok=False).returncode == 1
 
 
 def test_register_keeps_the_link_that_a_package_manager_moves(machines, tmp_path):
