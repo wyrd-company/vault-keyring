@@ -100,7 +100,7 @@ const social = (component, suffix) => {
   <g transform="translate(${left} ${top})">
     <svg x="${space("social-mark-x")}" y="${space("social-mark-y")}" width="${space("social-mark")}" height="${space("social-mark")}" viewBox="0 0 ${grid} ${grid}">${mark(ink, accent)}</svg>
     <text x="${x}" y="${space("social-wordmark-baseline")}" ${face("wordmark")} fill="${ink}">vault-keyring</text>
-    <rect x="${x}" y="${space("social-accent-bar-y")}" width="${barWidth}" height="${barHeight}" rx="${barHeight / 2}" fill="${accent}"/>
+    <rect x="${x}" y="${space("social-accent-bar-y")}" width="${barWidth}" height="${barHeight}" rx="${Math.min(number(`components.accent-bar${suffix}.rounded`), barHeight / 2)}" fill="${token(`components.accent-bar${suffix}.backgroundColor`)}"/>
     <text ${face("tagline")} fill="${token(`components.social-tagline${suffix}.textColor`)}">${tagline}</text>
   </g>
 </svg>`;
@@ -113,14 +113,12 @@ const square = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 $
   ${body}
 </svg>
 `;
-const write = (path, content) => {
-  writeFileSync(join(root, path), content);
-  console.log(`wrote ${path}`);
-};
+// Written together at the end, so that a browser that fails to start changes nothing.
+const assets = new Map();
 for (const [name, suffix] of [["logo", ""], ["logo-dark", "-dark"]]) {
-  write(`docs/user/assets/${name}.svg`, square(mark(token(`components.mark${suffix}.textColor`), token(`components.mark-wheel${suffix}.textColor`))));
+  assets.set(`docs/user/assets/${name}.svg`, square(mark(token(`components.mark${suffix}.textColor`), token(`components.mark-wheel${suffix}.textColor`))));
 }
-write("docs/user/assets/favicon.svg", square(tile()));
+assets.set("docs/user/assets/favicon.svg", square(tile()));
 
 const fontFace = (family, name) => {
   const files = join(dirname(require.resolve(`@fontsource-variable/${name}/package.json`)), "files");
@@ -142,9 +140,13 @@ try {
     await page.setViewportSize({ width: number(`components.${component}${suffix}.width`), height: number(`components.${component}${suffix}.height`) });
     await page.goto(pathToFileURL(file).href);
     await page.evaluate(() => document.fonts.ready);
-    write(path, await page.screenshot());
+    assets.set(path, await page.screenshot());
   }
 } finally {
   await browser.close();
   rmSync(scratch, { recursive: true, force: true });
+}
+for (const [path, content] of assets) {
+  writeFileSync(join(root, path), content);
+  console.log(`wrote ${path}`);
 }
