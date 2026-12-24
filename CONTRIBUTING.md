@@ -31,3 +31,23 @@ task check
 - `task test:clients` runs `gh`, `secret-tool`, Docker's helper and Python's `keyring` against the statically linked program, on private buses that stand for separate machines. A stand-in for GitHub answers `gh`, so no account is needed.
 
 Run one Rust test with `cargo test <name>`, and one client test with `task test:clients -- -k <name>`.
+
+## Recording a change for the release notes
+
+[Intentional](https://intentional.foo) manages versions and changelogs. A change that a user would notice carries a change intent, committed with it. The intent says how significant the change is, and what the changelog says about it:
+
+```sh
+intentional add --release-unit vault-keyring:minor --message "Say what the user can now do."
+```
+
+Use `vault-keyring-docs` in place of `vault-keyring` when only `docs/user/` changes. `major` breaks compatibility, `minor` adds something and `patch` fixes something. Before 1.0.0, `major` raises the second number of the version, and the other two raise the third. `intentional status` shows what is pending.
+
+## Releasing
+
+**Merging a change that carries an intent releases it.** When CI succeeds on `main` and an intent is pending, `version.yml` writes the versions and the changelogs, commits and tags them, and starts `release.yml`. That builds a static program for x86_64 and aarch64, tests both on their own architecture, tests the Homebrew formula, and then publishes the GitHub Release, the formula in [homebrew-tools](https://github.com/wyrd-company/homebrew-tools) and the documentation on [wyrd.foo](https://wyrd.foo/docs/vault-keyring/).
+
+- `rehearse.yml` does the same without publishing, for a pull request that changes the program or the release, and every week.
+- To retry a release that failed for a passing reason, re-run its failed jobs. To give one up, run the **Abandon release** workflow with its tag, and fix the problem in a new version. Never move or delete a pushed tag.
+- The [release chain template](https://intentional.foo/docs/release/release-chain/) writes most of the workflows, and `.toha.json` records the answers it was given. Change those files only with `toha apply --update`. Ours are the actions `build-release`, `smoke-release` and `homebrew-formula`, and the workflow `publish-docs.yml`.
+- Publishing uses three organization secrets: `FORMULAE_PUBLISH_KEY` for the formula, and `WYRD_TOOLS_DOCS_PUBLISHER_APP_ID` and `WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY` for the documentation.
+- When Renovate changes `scripts/brand/package.json`, `intentional init` updates the digest that `.intentional/config.yml` keeps of it.
