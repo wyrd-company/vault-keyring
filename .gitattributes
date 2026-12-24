@@ -8,3 +8,5 @@
 # them in pull request diffs, so nobody reviews them as if they were written by
 # hand. List the repository's own generated paths; delete lines that do not apply.
 Cargo.lock linguist-generated=true
+pnpm-lock.yaml linguist-generated=true
+docs/user/assets/*.svg linguist-generated=true

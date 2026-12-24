@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">vault-keyring</title>
+  <defs>
+    <mask id="behind-front-key" maskUnits="userSpaceOnUse" x="-40" y="0" width="1104" height="1024">
+      <path fill="#fff" d="M-40 0H1064V1024H-40z"/>
+      <g stroke="#000" stroke-width="72" stroke-linejoin="round"><path transform="translate(368 528) rotate(14)" d="M46 102A112 112 0 1 0 -46 102V366L0 412L46 372V332L16 304L46 274V244L16 216L46 186Z"/><circle cx="554" cy="325" r="254" fill="none"/></g>
+    </mask>
+    <mask id="behind-ring" maskUnits="userSpaceOnUse" x="-40" y="0" width="1104" height="1024">
+      <path fill="#fff" d="M-40 0H1064V1024H-40z"/>
+      <g stroke="#000" stroke-width="72" stroke-linejoin="round"><path fill="none" d="M370 500A254 254 0 0 1 300 341M808 318A254 254 0 0 1 753 483"/></g>
+    </mask>
+    <mask id="behind-vault" maskUnits="userSpaceOnUse" x="-40" y="0" width="1104" height="1024">
+      <path fill="#fff" d="M-40 0H1064V1024H-40z"/>
+      <g stroke="#000" stroke-width="72" stroke-linejoin="round"><path fill="none" d="M454 456A112 112 0 0 1 388 638"/><rect x="530" y="534" width="446" height="422" rx="68"/></g>
+    </mask>
+  </defs>
+  <g transform="translate(47 30) scale(0.94)" fill="none" stroke="#E8ECF1" stroke-width="40" stroke-linejoin="round">
+    <g id="back-key" mask="url(#behind-front-key)"><path transform="translate(256 496) rotate(34)" d="M46 102A112 112 0 1 0 -46 102V366L0 412L46 372V332L16 304L46 274V244L16 216L46 186Z"/></g>
+    <g id="front-key" mask="url(#behind-ring)"><path transform="translate(368 528) rotate(14)" d="M46 102A112 112 0 1 0 -46 102V366L0 412L46 372V332L16 304L46 274V244L16 216L46 186Z"/></g>
+    <circle id="ring" cx="554" cy="325" r="254" mask="url(#behind-vault)"/>
+    <path id="eyelet" mask="url(#behind-ring)" d="M674 534V474A80 80 0 0 1 834 474V534"/>
+    <g id="vault"><rect x="530" y="534" width="446" height="422" rx="68"/><rect x="604" y="608" width="284" height="274" rx="32" stroke-width="32"/><path stroke-width="56" d="M888 676H976M888 814H976"/></g>
+    <g id="wheel" stroke="#F2B33D" stroke-width="30" stroke-linecap="round"><circle cx="746" cy="745" r="50"/><path d="M789 770L831 794M746 795L746 843M703 770L661 794M703 720L661 696M746 695L746 647M789 720L831 696"/></g>
+  </g>
+</svg>

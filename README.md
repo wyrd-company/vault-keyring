@@ -1,4 +1,13 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/user/assets/logo-dark.svg">
+    <img src="docs/user/assets/logo.svg" alt="" width="160">
+  </picture>
+</p>
+
 # vault-keyring
+
+[![CI](https://github.com/wyrd-company/vault-keyring/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wyrd-company/vault-keyring/actions/workflows/ci.yml?query=branch%3Amain)
 
 A Linux keyring that keeps its entries in OpenBao or HashiCorp Vault.
 

@@ -30,12 +30,15 @@ vault-keyring is an operating system keyring for Linux that keeps its entries in
 
 ```tree
 .
+├── DESIGN.md         # The brand: colours, type and the mark
 ├── docs/examples/    # Configuration that a test loads
+├── scripts/brand/    # Writes the logo, favicon and social images from DESIGN.md
 ├── src/              # Modules as the design maps them
 └── tests/clients/    # End-to-end tests with real programs, in a container
 ```
 
 - Checks: `task check`, which needs Docker. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
+- Brand assets: change `DESIGN.md` or `scripts/brand/generate.mjs` and run `task brand`. Never edit the assets.
 - The README shows no demo recording, an exception to our repository standard that the owner approved. People use the keyring through other programs, so it has no interface of its own to show.
 
 ## Thar be Dragons

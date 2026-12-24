@@ -87,6 +87,15 @@ tasks:
       - rumdl fmt .
       - ryl format .
 
+  brand:
+    desc: Write the logo, favicon and social images from DESIGN.md; needs Node.js and pnpm
+    dir: scripts/brand
+    cmds:
+      - pnpm install --frozen-lockfile
+      - pnpm exec design.md lint ../../DESIGN.md
+      - pnpm exec playwright install chromium
+      - node generate.mjs
+
   check:
     desc: Run everything CI runs
     cmds:
