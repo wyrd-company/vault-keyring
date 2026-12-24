@@ -130,8 +130,16 @@ fn options(command: &clap::Command) -> Vec<Value> {
                 object.insert("env-vars".into(), json!(["VAULT_KEYRING_CONFIG"]));
             }
             if takes_value {
-                let name = arg.get_value_names().and_then(<[_]>::first).unwrap().to_lowercase();
-                object.insert("value".into(), json!({ "type": if name == "value" { "string" } else { &name } }));
+                // The kinds of value that the definition's schema knows.
+                let kind = match arg.get_value_names().and_then(<[_]>::first).unwrap().as_str() {
+                    "PATH" => "path",
+                    "URL" => "url",
+                    "DURATION" => "duration",
+                    "JSON" => "string-list",
+                    "VALUE" => "string",
+                    other => panic!("{id} takes a {other}, which has no kind"),
+                };
+                object.insert("value".into(), json!({ "type": kind }));
             }
             object.into()
         })
@@ -144,7 +152,7 @@ fn command_line(definition: &Value) -> String {
         "Every command prints its options, examples and exit codes with `--help`.\n\nEach [setting](configuration.md#settings) is also a flag of \
          the commands that take settings, named from its path: `private.path` is `--private-path`. A flag wins over every other source.\n",
     );
-    page.push_str("\n## Options of every command\n\n");
+    page.push_str("\n## `vault-keyring`\n\nWithout a command it takes these options. `--help` also works after every command.\n\n");
     option_table(&mut page, &definition["global-options"]);
     for command in definition["commands"].as_array().unwrap() {
         command_section(&mut page, command, PRODUCT);
@@ -191,17 +199,21 @@ fn option_table(page: &mut String, options: &Value) {
 
 // The configuration.
 
-/// A schema node with what its `$ref` adds. The node's own keywords win.
+/// A schema node with what its `$ref` adds. The node's own keywords win, and
+/// `descriptions` has the description of each, the node's own first.
 fn resolved(node: &Value) -> Map<String, Value> {
     let schema: Value = serde_json::from_str(SCHEMA).unwrap();
     let mut merged = Map::new();
+    let mut descriptions = Vec::new();
     let mut next = Some(node.clone());
     while let Some(Value::Object(node)) = next {
         next = node.get("$ref").map(|reference| schema.pointer(&reference.as_str().unwrap()[1..]).unwrap().clone());
+        descriptions.extend(node.get("description").cloned());
         for (keyword, value) in node {
             merged.entry(keyword).or_insert(value);
         }
     }
+    merged.insert("descriptions".into(), descriptions.into());
     merged
 }
 
@@ -242,10 +254,14 @@ fn setting_sections(page: &mut String, node: &Map<String, Value>, path: &mut Vec
     for (name, child) in node["properties"].as_object().unwrap() {
         path.push(name.clone());
         let mut child = resolved(child);
+        if let Some(needed) = node.get("dependentRequired").and_then(|needs| needs.get(name)) {
+            child.insert("note".into(), format!("Only together with `{}`.", needed[0].as_str().unwrap()).into());
+        }
         setting_section(page, &child, path);
         if path.join(".") == "vault.auth" {
             // The branch for a token adds what that mode needs.
-            let token = child["oneOf"][1]["properties"]["token"].clone();
+            let mut token = child["oneOf"][1]["properties"]["token"].clone();
+            token["note"] = "Required when `vault.auth.mode` is `token`, and refused when it is `none`.".into();
             child["properties"].as_object_mut().unwrap().insert("token".into(), token);
         }
         if child.contains_key("properties") {
@@ -254,19 +270,48 @@ fn setting_sections(page: &mut String, node: &Map<String, Value>, path: &mut Vec
             page.push_str("\n| Key of each entry | Description |\n|---|---|\n");
             for (key, node) in child["items"]["properties"].as_object().unwrap() {
                 let node = resolved(node);
-                let detail =
-                    node.get("items").and_then(|items| items["description"].as_str()).map(|text| format!(" {text}")).unwrap_or_default();
-                writeln!(page, "| `{key}` | {}{detail} |", node["description"].as_str().unwrap()).unwrap();
+                let mut text = descriptions(&node);
+                text.extend(node.get("items").and_then(|items| items["description"].as_str()).map(str::to_owned));
+                if child["items"]["required"].as_array().unwrap().contains(&json!(key)) {
+                    text.push("Required.".to_owned());
+                }
+                writeln!(page, "| `{key}` | {} |", text.join(" ")).unwrap();
             }
         }
         path.pop();
     }
 }
 
+fn descriptions(node: &Map<String, Value>) -> Vec<String> {
+    node["descriptions"].as_array().unwrap().iter().map(text).collect()
+}
+
 fn setting_section(page: &mut String, node: &Map<String, Value>, path: &[String]) {
-    write!(page, "\n### `{}`\n\n{}\n", path.join("."), node["description"].as_str().unwrap()).unwrap();
+    write!(page, "\n### `{}`\n\n{}\n", path.join("."), descriptions(node).join("\n\n")).unwrap();
     let list = |values: &Value| values.as_array().unwrap().iter().map(|value| format!("`{}`", text(value))).collect::<Vec<_>>();
     let mut facts = Vec::new();
+    match node.get("type").and_then(Value::as_str) {
+        Some("array") if node["items"].get("properties").is_some() => facts.push("Type: a list of mappings.".to_owned()),
+        Some("array") => facts.push(format!("Type: a list of {}s.", node["items"]["type"].as_str().unwrap())),
+        Some("object") => facts.push("Type: a mapping.".to_owned()),
+        Some(kind) => facts.push(format!("Type: a {kind}.")),
+        None => assert!(node.contains_key("enum"), "{path:?} has no type"),
+    }
+    if let Some(note) = node.get("note") {
+        facts.push(text(note));
+    }
+    // Branches that each require one key are a choice between the keys.
+    let choice: Option<Vec<String>> = node.get("oneOf").and_then(|branches| {
+        branches
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|branch| branch.get("properties").is_none().then(|| format!("`{}`", text(&branch["required"][0]))))
+            .collect()
+    });
+    if let Some(choice) = choice {
+        facts.push(format!("Set exactly one of {}.", choice.join(", ")));
+    }
     if node.get("x-vault-keyring-required") == Some(&Value::Bool(true)) {
         facts.push("Required.".to_owned());
     }
@@ -469,6 +514,10 @@ fn every_configuration_snippet_is_valid() {
         for (language, block) in blocks(&page.body) {
             // The tutorial writes its configuration with a shell command.
             let written = block.split_once("<<'END'\n").map(|(_, rest)| rest.split("\nEND").next().unwrap());
+            // `gh` has a file of its own.
+            if block.starts_with("github.com:") {
+                continue;
+            }
             let Some(snippet) = (if language == Some("yaml") { Some(block.as_str()) } else { written }) else { continue };
             let value: Value = serde_saphyr::from_str(snippet).unwrap();
             let problems: Vec<String> = validator.iter_errors(&value).map(|error| error.to_string()).collect();

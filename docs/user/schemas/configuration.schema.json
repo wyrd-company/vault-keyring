@@ -76,7 +76,7 @@
         ],
         "properties": {
           "name": {
-            "description": "What errors call the store.",
+            "description": "What errors call the store: letters, digits, `.`, `_` and `-`, starting with a letter or a digit.",
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
           },
@@ -150,6 +150,7 @@
       ]
     },
     "vault-path": {
+      "description": "Parts separated by `/`, of letters, digits, `.`, `_`, `@` and `-`. No part is `.` or `..`.",
       "type": "string",
       "pattern": "^(?!\\.\\.?(/|$))[A-Za-z0-9._@-]+(/(?!\\.\\.?(/|$))[A-Za-z0-9._@-]+)*$"
     },
