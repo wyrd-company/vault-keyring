@@ -27,11 +27,13 @@ runs:
       run: |
         set -euo pipefail
         folder="$ARCHIVE_DIRECTORY/vault-keyring-$VERSION-$TARGET"
-        test -f "$folder/LICENSE" && test -f "$folder/README.md"
+        test -f "$folder/LICENSE"
+        test -f "$folder/README.md"
         program="$folder/vault-keyring"
         reported="$("$program" --version)"
         [[ "$reported" == "vault-keyring $VERSION" ]] || { echo "::error::The program reports '$reported', not version $VERSION."; exit 1; }
-        if readelf --program-headers "$program" | grep -q INTERP; then
+        headers="$(readelf --program-headers "$program")"
+        if grep -q INTERP <<< "$headers"; then
           echo "::error::The program is not statically linked."
           exit 1
         fi

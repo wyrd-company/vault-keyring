@@ -27,7 +27,7 @@ release-units:
       primary:
         role: primary
         template: '{version}'
-  # The public docs release on their own, so the docs footer can say which docs describe which version. They have a tag and no GitHub Release.
+  # The public docs have a version of their own, so the docs footer can say which docs describe which version. A release of the docs alone gets a GitHub Release with its notes and no files.
   vault-keyring-docs:
     path: docs/user
     depends-on:

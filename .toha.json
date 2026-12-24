@@ -35,6 +35,7 @@
         "homebrew_tap": "wyrd-company/homebrew-tools",
         "homebrew_unit": "vault-keyring",
         "hooks": [
+          "product-page publish-docs.yml vault-keyring follows=github-release,homebrew tag-input=ref permissions=contents:read secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY",
           "docs publish-docs.yml vault-keyring-docs follows=github-release,homebrew tag-input=ref permissions=contents:read secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY"
         ],
         "keep_staged_files": false,
@@ -279,7 +280,7 @@
           "origin": "toha"
         },
         ".github/intentional/plan.json": {
-          "blob": "77defad2b00247549e18a50cd9516baee5001102",
+          "blob": "22a9e38ce7caafa01d360ba38ffabeafdb54439c",
           "mode": "100644",
           "origin": "toha"
         },
@@ -314,7 +315,7 @@
           "origin": "toha"
         },
         ".github/workflows/release.yml": {
-          "blob": "c341c24c4e70a7f270622356fa81b0a971e8d417",
+          "blob": "1e957eaf3e6f16c8b4a61394461cb053721dfd89",
           "mode": "100644",
           "origin": "toha"
         },

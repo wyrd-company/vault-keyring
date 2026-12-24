@@ -19,6 +19,14 @@
     }
   },
   "hooks": {
+    "product-page": {
+      "release_unit": "vault-keyring",
+      "follows": [
+        "github-release",
+        "homebrew"
+      ],
+      "tag_input": "ref"
+    },
     "docs": {
       "release_unit": "vault-keyring-docs",
       "follows": [
@@ -35,6 +43,7 @@
     "smoked:homebrew": "smoke.yml",
     "published:github-release": "publish-github-release.yml",
     "published:homebrew": "publish-homebrew.yml",
+    "ran:product-page": "publish-docs.yml",
     "ran:docs": "publish-docs.yml"
   }
 }
