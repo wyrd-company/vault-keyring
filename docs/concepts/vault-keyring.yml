@@ -1,0 +1,33 @@
+$schema: https://refinery.systems/ontology/concept
+description:
+  - >-
+      vault-keyring is an operating system keyring for Linux that keeps its entries in OpenBao or HashiCorp Vault. Programs reach it through the freedesktop.org Secret Service, the D-Bus interface that Linux programs already use to store a login, so they need no change and no knowledge of OpenBao.
+  - >-
+      It is for machines that have a D-Bus session bus and access to OpenBao but no desktop: development containers, remote workspaces and build hosts. A login saved there lives in OpenBao and not on the machine's disk, so it outlives the machine, and it is reviewed and removed in one place.
+  - >-
+      A keyring has one private store and any number of shared stores. The private store belongs to one machine. A shared store holds chosen logins that several machines use as one: signing in, renewing and signing out on any of them takes effect on all of them. OpenBao policy decides which machines have which stores.
+properties:
+  standard-interface: >-
+    The `org.freedesktop.secrets` name on the session bus, as defined by the Secret Service specification.
+  nothing-on-disk: >-
+    No entry, key or cache of either in a file on the machine.
+  started-on-demand: >-
+    A process that the session bus starts at the first request and that exits when it is idle.
+  no-unlock-prompt: >-
+    A collection that is always unlocked, because access to OpenBao is what grants access to the entries.
+features:
+  keep-logins: >-
+    Stores, finds, reads, replaces and deletes entries for any Secret Service client, such as `gh`, Docker's `secretservice` credential helper, `secret-tool` and Python's `keyring`.
+  share-logins: >-
+    Sends entries whose attributes match a rule to a shared store, and serves them on every machine that OpenBao lets read it.
+  protect-renewed-logins: >-
+    Refuses to delete an entry that has changed since the program deleting it last read it, so a program holding an out-of-date login cannot remove its replacement.
+  register-with-the-bus: >-
+    Registers itself with a running session bus in one command.
+exclusions:
+  - >-
+      Protection from programs that run as the same user. Every program that can reach the session bus can read every entry.
+  - >-
+      macOS Keychain and Windows Credential Manager. Programs there call the operating system's own store and not the Secret Service.
+  - >-
+      Offline use. An entry is available only while OpenBao is reachable.

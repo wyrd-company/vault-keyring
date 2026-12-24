@@ -1,0 +1,112 @@
+$schema: https://refinery.systems/ontology/technical-design
+relationships:
+  assumes:
+    - github-keeps-a-renewed-login-when-its-spent-refresh-token-is-presented
+objective: >-
+  Serve the Secret Service on a Linux session bus with every entry held in OpenBao, so that unmodified programs keep their logins off the disk, and so that one login works on several machines and survives being renewed by any of them.
+background:
+  current-design: >-
+    The Secret Service is a D-Bus interface. A client opens a session, searches a collection for items by their attributes, and reads, creates or deletes an item. An item has a label, attributes (a map of strings that identifies it and is not secret) and a secret. Desktop implementations keep items in an encrypted file that a login password unlocks. OpenBao's KV version 2 engine keeps numbered versions of a record and accepts a write on the condition that the record is still at a given version (`cas`). This design realizes the concept in `docs/concepts/vault-keyring.yml`. "OpenBao" stands for OpenBao and HashiCorp Vault throughout.
+  problems:
+    - >-
+        A container or a remote workspace has no desktop keyring, so programs fall back to a plain file or ask for the login again after every rebuild.
+    - >-
+        A login copied to several machines breaks when it renews. A GitHub login renews with a refresh token that works once, so the first machine to renew leaves the others with a dead copy.
+design-challenges:
+  a-stale-delete: >-
+    `gh` locks renewal with a file on its own machine, so two machines sharing a login can both spend its refresh token. GitHub rejects the second. That `gh` re-reads the keyring for about a second, and deletes the login if it still sees the old one. If the first machine stores the renewed login after the last re-read and before the delete, the delete removes a good login and signs every machine out. The keyring remembers the version of an item that each caller last read or wrote, and a delete succeeds only if the item is still at that version. A read counts only when it returns the secret. Clients search for an item immediately before deleting it, so a version recorded by a search would always be current and would protect nothing. It is kept for each caller and not for the whole process, because another program on the same machine may already have read the renewed login. The `gh` that is refused reports that it could not remove the login, and the next `gh` command uses the renewed one.
+  deleting-on-a-condition: >-
+    KV version 2 deletes a record without conditions. A delete is therefore a conditional write that replaces the record with a marker, `{"deleted": true}`. Each record keeps one version (`max_versions` is 1), so the same write destroys the secret it replaces. Markers hold no attributes and no secret, and there is at most one for each distinct item.
+  one-item-made-twice: >-
+    Two machines can create the same item in a shared store at once. An item's record is named by a hash of its attributes, so both write to the same record, and the condition lets one through. The other reads the record again and replaces its secret, which leaves one item and not two.
+  failure-is-not-absence: >-
+    A program that is told an item does not exist signs the user out or asks for a new login. The keyring reports that nothing was found only when every store it has access to answered. When OpenBao does not answer or refuses, the call fails with a D-Bus error that says so. What a program does with that error is its own choice: `gh auth login` saves the login in a plain file and says it did.
+  a-shared-store-is-less-trusted: >-
+    Every machine with a shared store can write to it. An entry planted there for an unrelated service would otherwise be served on every other machine. A shared store supplies only the items its own rules match, whatever it contains.
+  leaving-without-losing-a-request: >-
+    A request can arrive while the process is deciding to exit. It gives up its bus name first, answers every request already delivered to it, and then exits. The bus starts a new process for any request after that.
+proposed-design:
+  high-level-overview: >-
+    One Rust binary, `vault-keyring`, runs as `vault-keyring serve`, started by the session bus and by nothing else. It answers the Secret Service interface, holds an index of item attributes in memory, and reads and writes secrets in OpenBao over HTTP, through a Unix socket or a URL. It writes no files. Its other commands register it with the bus and inspect its configuration.
+  module-map: >-
+
+    `item` holds the domain types: `Item`, `Attributes`, `Secret` and the version of a record. `Secret` clears its memory when dropped and prints as `<redacted>`.
+
+    `store` owns the record format, record names, conditional writes and deletion markers. Its interface is `search(attributes)`, `read(id)`, `put(item)`, `delete(id, expected version)`. It is the only module that knows about KV version 2, and tests replace it with an in-memory store.
+
+    `keyring` owns the rules over several stores: which store an item belongs to, the attribute index, the order of results, and the version each caller last read or wrote. It knows nothing of D-Bus.
+
+    `bus` maps the Secret Service interface onto `keyring`: object paths, sessions, the encrypted transfer of secrets, signals, and idle exit.
+
+    `config` loads and validates the configuration. `cli` parses the commands.
+  record: |-
+    Each item is one KV version 2 record at `<mount>/data/<path>/<id>`:
+
+    ```json
+    {
+      "label": "Password for 'alice' on 'gh:_refreshable:github.com'",
+      "attributes": { "service": "gh:_refreshable:github.com", "username": "alice" },
+      "secret": "c2FtcGxl",
+      "content-type": "text/plain; charset=utf-8",
+      "created": 1798099200,
+      "modified": 1798099200
+    }
+    ```
+
+    `secret` is base64, because a secret is bytes. `created` and `modified` are Unix seconds, as the Secret Service reports them. The id is `i` followed by the first 32 hexadecimal digits of the SHA-256 of the attributes, encoded as a JSON array of name and value pairs sorted by name with no whitespace. When that id already belongs to another item, because a client asked for a second item with the same attributes or because the first item's attributes have changed, `_` and eight random hexadecimal digits are added. An id is fixed when the item is created and is also the last part of its D-Bus object path, so paths stay the same when the process restarts. The first write of a record sets its `max_versions` to 1.
+  stores: >-
+    A store is a mount and a path in OpenBao. There is one private store. A shared store also has a name and a list of rules, each a map of attribute names to patterns in which `*` matches any text. An item belongs to the first shared store with a rule whose patterns all match, and otherwise to the private store. Rules match on the user name as well as the service, so two people's logins go to two stores. A shared store that OpenBao refuses to list (403) is not granted to this machine: it supplies nothing, and an item that would belong to it goes to the next matching store or the private one. Any other refusal is an error, including a refusal to list the private store. The configuration can therefore be the same on every machine, and policy alone decides who shares what.
+  search: >-
+    The first search lists every granted store and reads its records into the index, which keeps attributes, labels and versions and never secrets. A search with matches in the index reads each of those records again, and leaves out any that have been deleted. A search with none reads every granted store again before it answers, which finds items added by another machine. Results from shared stores come before results from the private one.
+  writing: >-
+    `CreateItem` with `replace` set, and `SetSecret`, write on the condition that the record is at its current version. If the condition fails they read the record and write again, so the last write wins. `Delete` is conditional on the version that caller last read or wrote, or on the current version when it has done neither. If that condition fails the item stays, and the caller gets `org.freedesktop.DBus.Error.Failed` with a message that the entry changed after it was read. A caller is a connection to the bus, identified by its unique name, and its versions are forgotten when it disconnects. A client can change an item's attributes, and the item keeps its id; a change that would move the item to another store is refused.
+  secret-service-interface: >-
+    There is one collection, at `/org/freedesktop/secrets/collection/login`, with the aliases `login` and `default`; it is also served at `/org/freedesktop/secrets/aliases/default`. It is always unlocked: `Unlock` returns the objects it was given, `Lock` locks nothing, and no call returns a prompt. `CreateCollection` returns the existing collection, and deleting the collection is not supported. Sessions support `plain` and `dh-ietf1024-sha256-aes128-cbc-pkcs7`, the two algorithms the specification defines. `ItemCreated`, `ItemChanged` and `ItemDeleted` are sent for changes made through this process.
+  lifetime: >-
+    `vault-keyring register` checks the configuration, writes `org.freedesktop.secrets.service` to `$XDG_DATA_HOME/dbus-1/services/` (`~/.local/share` when unset) with the absolute path of the program, and asks the running bus to reload. It is safe to run again. It records the path the program was found at without following symbolic links, so a package upgrade does not break it. The bus then starts the process at the first request. The process exits when no request has arrived for `idle-timeout` and no connected caller has an open session, and when the bus closes.
+  configuration: |-
+    Configuration follows the layers, names, paths and `vault` conventions of a user application: `/etc/vault-keyring/config.yml`, then `~/.config/vault-keyring/config.yml`, then `VAULT_KEYRING_` environment variables, then command-line flags, with `BAO_ADDR` and then `VAULT_ADDR` as aliases of `vault.address`. `vault-keyring config validate` checks it and `vault-keyring config show` prints it, without contacting OpenBao.
+
+    ```yaml
+    vault:
+      address: unix:///run/openbao/bao.sock
+      auth:
+        mode: none
+    private:
+      mount: kv
+      path: keyrings/machines/sample
+    shared:
+      - name: alice
+        mount: kv
+        path: keyrings/people/alice
+        match:
+          - service: "gh:*"
+            username: alice
+    idle-timeout: 60s
+    request-timeout: 5s
+    ```
+
+    `mode: none` is for a socket that authenticates its caller. A server that needs a token takes one from a file, a command or `BAO_TOKEN`. `idle-timeout` and `request-timeout` default to the values shown, and `shared` to an empty list.
+  openbao-policy: |-
+    A machine needs these grants for its private store, and the same two for each shared store it is given:
+
+    ```hcl
+    path "kv/data/keyrings/machines/sample/*" {
+      capabilities = ["create", "read", "update"]
+    }
+
+    path "kv/metadata/keyrings/machines/sample/*" {
+      capabilities = ["create", "update", "list"]
+    }
+    ```
+
+    The metadata grant lists a store and sets `max_versions`. The keyring never needs `delete`. Removing a person's shared store from OpenBao signs them out of the keyring on every machine; their login at the service itself ends when it is revoked there.
+  errors: >-
+    OpenBao being unreachable, slow past `request-timeout`, or refusing a request becomes `org.freedesktop.DBus.Error.Failed` or `AccessDenied`, with the operation and the store's name. An item that is gone is `org.freedesktop.Secret.Error.NoSuchObject`, and a closed session is `org.freedesktop.Secret.Error.NoSession`. Errors and logs name items by id, and never contain attributes or secrets. Logs go to standard error, which the bus passes on.
+  distribution: >-
+    The binary is published for Linux on x86_64 and aarch64, linked statically so that it runs on any distribution, and installed with a formula in `wyrd-company/homebrew-tools`. A setup script installs it, writes the configuration and runs `vault-keyring register`.
+  testing: >-
+    `keyring` is tested against the in-memory store, including every ordering of read, renew and delete between two callers. `store` is tested against an OpenBao development server with the policy above, including that a deleted secret cannot be read at any version. The binary is tested on a private session bus with real clients: `gh`, `secret-tool`, Docker's helper and Python's `keyring`. One end-to-end test runs three buses as three machines, two with a shared store and one without. It signs in on one, reads on the others, renews on the second, and signs out. The stale delete is tested with one client that keeps its connection open between reading and deleting, as `gh` does, and again with the condition removed, which must lose the login.
+  dependencies: >-
+
+    `zbus` for D-Bus; `tokio`; `reqwest` with rustls for OpenBao over a URL or a Unix socket; `aes`, `cbc`, `hkdf`, `sha2` and `num-bigint-dig` for the encrypted transfer; `zeroize`; `serde` with `serde_json` and `serde-saphyr`; `clap`. `oo7`, an existing Secret Service daemon in Rust, uses the same D-Bus and encryption libraries for the same interface.

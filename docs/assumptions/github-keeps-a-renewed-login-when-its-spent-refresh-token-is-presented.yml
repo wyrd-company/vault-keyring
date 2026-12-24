@@ -1,0 +1,11 @@
+$schema: https://refinery.systems/ontology/assumption
+description: >-
+  When a program presents a GitHub refresh token that another program has already spent, GitHub rejects that request and leaves the login that replaced it valid.
+evidence:
+  - >-
+      Unproven as of 2026-12-24. GitHub documents that a refresh token stops working once it is used. It does not say whether presenting it again also revokes its replacement, which some OAuth servers do.
+  - >-
+      `gh` 2.108.0 relies on the same behaviour. When GitHub rejects a refresh token, `gh` re-reads its store for about a second and uses a login another process stored in the meantime (`credentialRotatedByPeer` in `internal/config/refreshable.go`). The pull request that added this, https://github.com/cli/cli/pull/15159, states that the race was not reproduced by hand.
+  - >-
+      To prove it, sign in with `gh auth login` on a test account, copy the stored entry, and run `gh auth token` with `GH_INTERNAL_AT_EXPIRES_IN=0`, which makes `gh` renew. Restore the copied entry in a second, separate keyring and renew there, which presents the spent token. The assumption holds if the first keyring's login still answers `gh api user` and still renews. If it does not hold, a shared store needs logins that do not expire (`gh auth login --no-expiring`), or a renewal lock that spans machines.
+end-descendant-type: technical-design
