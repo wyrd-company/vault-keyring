@@ -45,4 +45,5 @@ vault-keyring is an operating system keyring for Linux that keeps its entries in
 ## Thar be Dragons
 
 - Never point a test at a real OpenBao server or at the session bus you work in. `BAO_ADDR` and `DBUS_SESSION_BUS_ADDRESS` in your shell may name both. The tests start their own.
+- Merging a change with a pending intent in `.intentional/intents/` publishes a release. [CONTRIBUTING.md](CONTRIBUTING.md#releasing) says how.
 - The repository is public. Keep the names of real machines, people and internal services out of it.

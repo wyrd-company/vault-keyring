@@ -1,0 +1,31 @@
+name: Write the Homebrew formula
+description: Writes the formula that installs the release's archives, with the digests that the release chain recorded for them.
+
+inputs:
+  release:
+    description: The tag of the GitHub Release that holds the archives.
+    required: true
+  version:
+    description: The version of the program.
+    required: true
+  files-directory:
+    description: The folder with the archives and SHA256SUMS.
+    required: true
+  output:
+    description: The file to write.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Write the formula
+      shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+        VERSION: ${{ inputs.version }}
+        FILES_DIRECTORY: ${{ inputs.files-directory }}
+        OUTPUT: ${{ inputs.output }}
+      run: |
+        mkdir -p "$(dirname "$OUTPUT")"
+        "$GITHUB_ACTION_PATH/formula.sh" "$RELEASE" "$VERSION" "$FILES_DIRECTORY/SHA256SUMS" > "$OUTPUT"
+        ruby -c "$OUTPUT"

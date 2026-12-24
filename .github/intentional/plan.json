@@ -1,0 +1,49 @@
+{
+  "targets": {
+    "github-release": {
+      "kind": "github-release",
+      "release_unit": "vault-keyring",
+      "follows": [],
+      "consumer_path": {}
+    },
+    "homebrew": {
+      "kind": "homebrew",
+      "release_unit": "vault-keyring",
+      "follows": [
+        "github-release"
+      ],
+      "consumer_path": {
+        "path": "Formula/vault-keyring.rb",
+        "repository": "wyrd-company/homebrew-tools"
+      }
+    }
+  },
+  "hooks": {
+    "product-page": {
+      "release_unit": "vault-keyring",
+      "follows": [
+        "github-release",
+        "homebrew"
+      ],
+      "tag_input": "ref"
+    },
+    "docs": {
+      "release_unit": "vault-keyring-docs",
+      "follows": [
+        "github-release",
+        "homebrew"
+      ],
+      "tag_input": "ref"
+    }
+  },
+  "environments": [],
+  "workflows": {
+    "built": "build.yml",
+    "smoked:github-release": "smoke.yml",
+    "smoked:homebrew": "smoke.yml",
+    "published:github-release": "publish-github-release.yml",
+    "published:homebrew": "publish-homebrew.yml",
+    "ran:product-page": "publish-docs.yml",
+    "ran:docs": "publish-docs.yml"
+  }
+}

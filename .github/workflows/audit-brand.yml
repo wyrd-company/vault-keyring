@@ -2,7 +2,7 @@ name: audit-brand
 
 # The same check as audit.yml, for the tools that write the brand assets. They are not part of the program, so an advisory about them does not hold up a change to it.
 #
-# To accept an advisory, ignore it by id under auditConfig.ignoreGhsas in scripts/brand/pnpm-workspace.yaml with the reason and a review date.
+# To accept an advisory, ignore it by id under audit.ignore in scripts/brand/pnpm-workspace.yaml with the reason and a review date.
 on:
   schedule:
     - cron: "43 13 * * *"

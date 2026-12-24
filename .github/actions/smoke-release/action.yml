@@ -1,0 +1,47 @@
+name: Test a release archive
+description: Checks the program that the release chain extracted from an archive, and has a session bus start it as its keyring.
+
+inputs:
+  target:
+    description: The build to test, such as x86_64-unknown-linux-musl.
+    required: true
+  version:
+    description: The version the program has to report.
+    required: true
+  files-directory:
+    description: The folder with every build's checked files.
+    required: true
+  archive-directory:
+    description: The folder that this build's archive was extracted to.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Test the program
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        VERSION: ${{ inputs.version }}
+        ARCHIVE_DIRECTORY: ${{ inputs.archive-directory }}
+      run: |
+        set -euo pipefail
+        folder="$ARCHIVE_DIRECTORY/vault-keyring-$VERSION-$TARGET"
+        test -f "$folder/LICENSE"
+        test -f "$folder/README.md"
+        program="$folder/vault-keyring"
+        reported="$("$program" --version)"
+        [[ "$reported" == "vault-keyring $VERSION" ]] || { echo "::error::The program reports '$reported', not version $VERSION."; exit 1; }
+        headers="$(readelf --program-headers "$program")"
+        if grep -q INTERP <<< "$headers"; then
+          echo "::error::The program is not statically linked."
+          exit 1
+        fi
+
+        # No OpenBao server is needed to register: the keyring reaches it when a program asks for an entry.
+        mkdir -p ~/.config/vault-keyring
+        cp docs/user/examples/config.yml ~/.config/vault-keyring/config.yml
+        export DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNNER_TEMP/smoke-session-bus"
+        dbus-daemon --session --address="$DBUS_SESSION_BUS_ADDRESS" --fork
+        "$program" register
+        dbus-send --session --print-reply --dest=org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.DBus.Properties.Get string:org.freedesktop.Secret.Service string:Collections | tee /dev/stderr | grep -q '/org/freedesktop/secrets/collection/login'

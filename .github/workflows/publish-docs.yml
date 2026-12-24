@@ -1,0 +1,34 @@
+name: Publish to wyrd.foo
+
+# A release hook: release.yml calls it once for the program and once for the documentation, for whichever of them a release carries, after the GitHub Release and the formula are published. When it carries both, the second call finds nothing to change. It can also be run by hand, with the tag of a release.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Tag of the release to publish from, such as 0.1.0 or vault-keyring-docs@0.1.0
+        required: false
+        type: string
+    secrets:
+      WYRD_TOOLS_DOCS_PUBLISHER_APP_ID:
+        required: true
+      WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag of the release to publish from, such as 0.1.0 or vault-keyring-docs@0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    uses: wyrd-company/wyrd.foo/.github/workflows/publish-docs.yml@5b0c4d53299c778e83426e0946274ba715447f92  # v2
+    with:
+      # A full name, so that a branch or a commit is refused.
+      ref: refs/tags/${{ inputs.ref || github.ref_name }}
+    secrets:
+      WYRD_TOOLS_DOCS_PUBLISHER_APP_ID: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_APP_ID }}
+      WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY }}
