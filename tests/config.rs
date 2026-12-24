@@ -124,7 +124,7 @@ fn everything_missing_or_wrong_is_reported_together_with_where_it_came_from() {
     let machine = Machine::new(Some("idle_timeout: 5s"), Some(&with("request-timeout: 5"))).env("VAULT_KEYRING_PRIVATE_PATH", "/a");
     let problems = machine.problems();
     for expected in [
-        "idle_timeout",
+        "the settings are `idle-timeout`, `private`, `request-timeout`, `shared` and `vault`",
         "etc/config.yml",
         "request-timeout (from file",
         "private.path (from environment variable VAULT_KEYRING_PRIVATE_PATH)",
@@ -215,6 +215,14 @@ fn a_token_that_is_out_of_place_is_not_repeated_in_a_problem() {
         format!("vault:\n  auth:{{mode:token,token:{{value:hunter2}}}}\n{private}"),
         "vault: { address: hunter2 }\nprivate: { mount: 'hunter2 ', path: hunter2/ }\nidle-timeout: hunter2".to_owned(),
         "hunter2".to_owned(),
+        // A missing space makes the token a part of a name.
+        format!("vault: {{ address: http://bao.test, auth: {{ mode: token, token: {{value:hunter2}} }} }}\n{private}"),
+        format!("vault: {{ hunter2, hunter2 }}\n{private}"),
+        format!("vault: {{ address: http://bao.test, auth: {{ mode: none, hunter2: a }} }}\n{private}"),
+        "shared: [{ name: a, mount: kv, path: a, match: [{ hunter2: 1 }] }]".to_owned(),
+        "hunter2: hunter2".to_owned(),
+        "vault: *hunter2".to_owned(),
+        format!("vault: {{ address: 'http://a:hunter2@bao.test', auth: {{ mode: none }} }}\n{private}"),
         format!("vault: {{ address: http://bao.test, token: hunter2 }}\n{private}"),
     ] {
         let problems = user(&text).problems();

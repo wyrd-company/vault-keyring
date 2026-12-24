@@ -107,10 +107,24 @@ impl Schema {
         if let Some(node) = view.properties().find_map(|properties| properties.get(name)) {
             return Some(self.view(node));
         }
-        match view.get("additionalProperties") {
-            Some(node @ Value::Object(_)) => Some(self.view(node)),
-            _ => None,
+        let entry = if name.parse::<usize>().is_ok() { view.get("items") } else { view.get("additionalProperties") };
+        entry.filter(|node| node.is_object()).map(|node| self.view(node))
+    }
+
+    /// Whether a name in a path is one of the schema's own, or a position in
+    /// a list.
+    pub fn knows(&self, name: &str) -> bool {
+        fn defines(node: &Value, name: &str) -> bool {
+            match node {
+                Value::Object(object) => {
+                    object.get("properties").is_some_and(|properties| properties.get(name).is_some())
+                        || object.values().any(|child| defines(child, name))
+                }
+                Value::Array(items) => items.iter().any(|child| defines(child, name)),
+                _ => false,
+            }
         }
+        name.parse::<usize>().is_ok() || defines(&self.root, name)
     }
 
     /// Every named property of an object, the object's own first, then each

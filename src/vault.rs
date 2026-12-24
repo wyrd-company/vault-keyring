@@ -31,6 +31,9 @@ impl VaultAddress {
             return Ok(VaultAddress::Unix(clean(Path::new(path))));
         }
         let url = Url::parse(text).map_err(|error| format!("is not a URL: {error}"))?;
+        if !url.username().is_empty() || url.password().is_some() {
+            return Err("holds a user name or password: set `vault.auth` instead".to_owned());
+        }
         match url.scheme() {
             "http" | "https" if url.host_str().is_some() => Ok(VaultAddress::Http(url)),
             _ => Err("expected an http://, https:// or unix:// address".to_owned()),

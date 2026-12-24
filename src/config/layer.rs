@@ -85,10 +85,11 @@ pub fn read_file(path: &Path, explicit: bool, problems: &mut Vec<Problem>) -> Op
     let value: Value = match serde_saphyr::from_str_with_options(&text, options) {
         Ok(value) => value,
         Err(error) => {
-            // The parser's message never quotes the document, so a secret
-            // near the error does not reach the terminal.
+            // Without the parser's own message, which can quote the file.
             let at = error.location().map(|at| format!(" at line {}, column {}", at.line(), at.column())).unwrap_or_default();
-            problems.push(Problem::file(path, format!("is not valid YAML{at}: {}", first_line(&error.without_snippet().to_string()))));
+            let twice = error.without_snippet().to_string().contains("duplicate mapping key");
+            let why = if twice { ": a setting is given twice" } else { "" };
+            problems.push(Problem::file(path, format!("is not valid YAML{at}{why}")));
             return None;
         }
     };
@@ -106,10 +107,6 @@ pub fn read_file(path: &Path, explicit: bool, problems: &mut Vec<Problem>) -> Op
         origins.insert(at.to_vec(), Source::File(path.to_path_buf()));
     });
     Some(Layer { value, origins, base, token_address: None })
-}
-
-fn first_line(text: &str) -> &str {
-    text.lines().next().unwrap_or(text)
 }
 
 /// The environment layer: only the derived variables and documented aliases
@@ -273,22 +270,36 @@ pub fn check(schema: &Schema, layer: &mut Layer, problems: &mut Vec<Problem>) {
             let validator = jsonschema::draft202012::options().build(&sub).expect("the committed schema compiles");
             for error in validator.iter_errors(value) {
                 let at: Vec<String> = path.iter().cloned().chain(segments(error.instance_path())).collect();
-                found.push((at, is_one_of(&error), error.masked().to_string()));
+                let message = describe(schema, &at, &error);
+                found.push((at, is_one_of(&error), message));
             }
         }
         _ => {}
     });
     for error in schema.validator.iter_errors(&value) {
         let path: Vec<String> = segments(error.instance_path()).collect();
-        // Masked always: in a malformed file a token can be anywhere.
-        found.push((path, is_one_of(&error), error.masked().to_string()));
+        let message = describe(schema, &path, &error);
+        found.push((path, is_one_of(&error), message));
     }
     for (path, one_of, message) in found {
         if !(one_of && explained.contains(&path)) {
-            problems.push(Problem::new(&path, layer.source_of(&path), message));
+            let source = layer.source_of(&path);
+            let shown: Vec<String> = path.into_iter().map(|name| if schema.knows(&name) { name } else { "<name>".to_owned() }).collect();
+            problems.push(Problem::new(&shown, source, message));
         }
     }
     layer.value = value;
+}
+
+/// What is wrong, without quoting the file: in a malformed one a token can be
+/// anywhere, and a missing space makes it a part of a setting's name.
+fn describe(schema: &Schema, path: &[String], error: &jsonschema::ValidationError<'_>) -> String {
+    if !matches!(error.kind(), ValidationErrorKind::AdditionalProperties { .. }) {
+        return error.masked().to_string();
+    }
+    let names: Vec<&str> =
+        schema.at(path).map(|view| schema.children(&view).into_iter().map(|(name, _)| name).collect()).unwrap_or_default();
+    format!("holds a setting that does not exist here: the settings are {}", quoted(&names, "and"))
 }
 
 fn is_one_of(error: &jsonschema::ValidationError<'_>) -> bool {

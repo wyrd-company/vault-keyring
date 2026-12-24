@@ -14,7 +14,7 @@ description: |-
 
   Shared stores. An item matches an entry of `match` when it has every attribute that the entry names and each value matches its pattern, in which `*` stands for any text. No two stores have the same mount and path, and no two shared stores have the same name.
 
-  Validation. Each file, the environment and the command line are validated on their own before they are merged, and then the merged result as a whole. Every problem is reported at once, with the setting and where its value came from. A problem never repeats a value from a file, because a token can be anywhere in a malformed one.
+  Validation. Each file, the environment and the command line are validated on their own before they are merged, and then the merged result as a whole. Every problem is reported at once, with the setting and where its value came from. A problem never quotes a file, neither a value nor a name that is not a setting, because a token can be anywhere in a malformed one. For a setting that does not exist it lists those that do. An address with a user name or password is refused.
 format: json-schema
 validation-criteria: |-
   A test loads `docs/examples/config.yml`. A test shows that the names of variables are unique and that the literal token has no flag.
