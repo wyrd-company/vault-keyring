@@ -2,6 +2,7 @@
 //! `docs/technical-designs/architecture.yml`.
 
 pub mod bus;
+pub mod cli;
 pub mod config;
 pub mod item;
 pub mod keyring;
