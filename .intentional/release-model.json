@@ -1,0 +1,84 @@
+{
+  "$schema": "https://intentional.foo/schemas/release-model/1",
+  "paths": {
+    "config": ".intentional/config.yml",
+    "intents": ".intentional/intents",
+    "model": ".intentional/release-model.json"
+  },
+  "release_groups": {
+    "fixed": [],
+    "linked": []
+  },
+  "release_units": {
+    "vault-keyring": {
+      "changelog": "CHANGELOG.md",
+      "depends_on": [],
+      "disposition": "managed",
+      "ecosystems": [
+        "cargo"
+      ],
+      "path": ".",
+      "projections": [
+        {
+          "adapter": "cargo",
+          "file": "Cargo.toml",
+          "generic": false,
+          "mode": "committed",
+          "native_identity": "vault-keyring",
+          "workspace_file": "Cargo.toml"
+        },
+        {
+          "adapter": "yaml",
+          "file": "docs/user/docs.yml",
+          "generic": true,
+          "mode": "committed",
+          "pointer": "/products/vault-keyring/version",
+          "workspace_file": "docs/user/docs.yml"
+        }
+      ],
+      "release_record": "required",
+      "sources": [
+        {
+          "detector": "cargo-package",
+          "path": "Cargo.toml"
+        }
+      ],
+      "tags": {
+        "primary": {
+          "role": "primary",
+          "tag_after": [],
+          "template": "{version}"
+        }
+      }
+    },
+    "vault-keyring-docs": {
+      "changelog": "docs/user/CHANGELOG.md",
+      "depends_on": [
+        "vault-keyring"
+      ],
+      "disposition": "managed",
+      "ecosystems": [],
+      "path": "docs/user",
+      "projections": [
+        {
+          "adapter": "yaml",
+          "file": "docs.yml",
+          "generic": true,
+          "mode": "committed",
+          "pointer": "/products/vault-keyring/docs-version",
+          "workspace_file": "docs/user/docs.yml"
+        }
+      ],
+      "release_record": "none",
+      "sources": [],
+      "tags": {
+        "primary": {
+          "role": "primary",
+          "tag_after": [],
+          "template": "{id}@{version}"
+        }
+      }
+    }
+  },
+  "workspace_tags": {}
+}

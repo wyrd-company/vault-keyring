@@ -1,0 +1,44 @@
+$schema: https://intentional.foo/schemas/0.2/config
+contract: contract-2
+settings:
+  internal-dependency-bump: patch
+discovery:
+  managed-paths:
+    - detector: cargo-package
+      path: Cargo.toml
+      release-unit: vault-keyring
+  excluded-paths:
+    - detector: npm-package
+      path: scripts/brand/package.json
+      evidence-digest: sha256:189bda893263093acd864deba7d48f0b8e5a95528f479180bc53032e23c9d0f4
+release-units:
+  vault-keyring:
+    path: .
+    projections:
+      - adapter: cargo
+        file: Cargo.toml
+        mode: committed
+      # The wyrd.foo product page shows the installed version.
+      - adapter: yaml
+        file: docs/user/docs.yml
+        mode: committed
+        pointer: /products/vault-keyring/version
+    tags:
+      primary:
+        role: primary
+        template: '{version}'
+  # The public docs release on their own, so the docs footer can say which docs describe which version. They have a tag and no GitHub Release.
+  vault-keyring-docs:
+    path: docs/user
+    depends-on:
+      - vault-keyring
+    release-record: none
+    projections:
+      - adapter: yaml
+        file: docs.yml
+        mode: committed
+        pointer: /products/vault-keyring/docs-version
+    tags:
+      primary:
+        role: primary
+        template: '{id}@{version}'
