@@ -2,7 +2,7 @@ name: audit
 
 # Checks the locked dependencies against the published vulnerability
 # advisories: on a schedule, so that a new advisory shows up without a change,
-# and when the lockfile changes. It is kept out of CI's check job so that a new
+# and when the manifest or lockfile changes. It is kept out of CI's check job so that a new
 # advisory does not block an unrelated pull request. deny.toml checks licenses
 # and sources offline.
 #
@@ -15,13 +15,13 @@ on:
     branches: [main]
     paths:
       - Cargo.lock
-      - scripts/brand/pnpm-lock.yaml
+      - Cargo.toml
       - .cargo/audit.toml
       - .github/workflows/audit.yml
   pull_request:
     paths:
       - Cargo.lock
-      - scripts/brand/pnpm-lock.yaml
+      - Cargo.toml
       - .cargo/audit.toml
       - .github/workflows/audit.yml
   workflow_dispatch:
@@ -40,16 +40,3 @@ jobs:
         with:
           tool: cargo-audit@0.23.0
       - run: cargo audit
-
-  # The tools that write the brand assets. They are not part of the program.
-  pnpm:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
-        with:
-          package_json_file: scripts/brand/package.json
-      - run: pnpm audit
-        working-directory: scripts/brand
