@@ -1,0 +1,4 @@
+$schema: https://refinery.systems/ontology/term
+title: Shared store
+description: >-
+  A store that several machines use. It holds the entries that match its rules, on the machines that OpenBao grants it to.

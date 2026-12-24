@@ -1,0 +1,88 @@
+version: "3"
+
+# The same task name means the same thing in every repository: see the
+# repository standard, under Automation. `task check` runs what CI runs, less
+# the tests that need Docker.
+
+vars:
+  CLIENTS_IMAGE: vault-keyring-clients:dev
+
+tasks:
+  default:
+    desc: List the tasks
+    cmds:
+      - task --list
+    silent: true
+
+  setup:
+    desc: Install the tools the other tasks run, and the git hooks
+    cmds:
+      - npm install --global @evilmartians/lefthook
+      - cargo install --locked cargo-deny@0.22.3 rumdl@0.4.2 ryl@0.30.1
+      - lefthook install
+
+  build:
+    desc: Build the vault-keyring binary
+    cmds:
+      - cargo build --release --locked
+
+  test:
+    desc: Run the tests that need only dbus-daemon
+    cmds:
+      - cargo test --locked
+
+  test:openbao:
+    desc: Test the store against an OpenBao development server in Docker, which it then removes
+    vars:
+      CONTAINER:
+        sh: echo "vault-keyring-openbao-$$"
+    cmds:
+      - defer: docker rm --force {{.CONTAINER}} > /dev/null 2>&1
+      - docker run --detach --rm --name {{.CONTAINER}} --publish 127.0.0.1::8200 openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908 server -dev -dev-root-token-id=root -dev-listen-address=0.0.0.0:8200
+      - |
+          address="http://$(docker port {{.CONTAINER}} 8200)"
+          curl --fail --silent --output /dev/null --retry 50 --retry-delay 1 --retry-all-errors "$address/v1/sys/health"
+          VAULT_KEYRING_TEST_OPENBAO_ADDR="$address" VAULT_KEYRING_TEST_OPENBAO_TOKEN=root cargo test --locked --test openbao -- --ignored
+
+  test:clients:
+    desc: Run gh, secret-tool, Docker's helper and Python's keyring against the program in a container; give pytest's flags after --
+    cmds:
+      - docker build --file tests/clients/Dockerfile --tag {{.CLIENTS_IMAGE}} .
+      - docker run --rm --init --add-host github.localhost:127.0.0.1 --add-host api.github.localhost:127.0.0.1 {{.CLIENTS_IMAGE}} {{.CLI_ARGS}}
+
+  lint:
+    desc: Check the code and its formatting, changing nothing
+    cmds:
+      - cargo fmt --check
+      - cargo clippy --all-targets --locked -- -D warnings
+      - cargo deny --log-level error check licenses bans sources
+      - rumdl check .
+      - ryl check .
+      - ryl format --check .
+
+  lint:commit-msg:
+    silent: true
+    desc: Check a commit message follows Conventional Commits
+    # The commit-msg hook passes the path of the message file as CLI_ARGS.
+    cmds:
+      - |
+          subject=$(head -n 1 {{.CLI_ARGS}})
+          case "$subject" in Merge\ *|Revert\ *|fixup!\ *|squash!\ *) exit 0 ;; esac
+          if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: .+'; then
+            echo "The commit message does not follow Conventional Commits: $subject" >&2
+            exit 1
+          fi
+
+  format:
+    desc: Rewrite files to the repository's formatting
+    cmds:
+      - cargo fmt
+      - rumdl fmt .
+      - ryl format .
+
+  check:
+    desc: Run what CI runs, less the tests that need Docker
+    cmds:
+      - task: lint
+      - task: test
+      - task: build

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>wyrd-company/.github:renovate-config",
+    "local>wyrd-company/kynes//.github/intentional/renovate"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the pinned tonistiigi/binfmt image used by docker/setup-qemu-action in the release image build and smoke actions.",
+      "managerFilePatterns": [
+        "/^\\.github/actions/(build|smoke)-image/action\\.yml$/"
+      ],
+      "matchStrings": [
+        "image:\\s+(?<depName>docker\\.io/tonistiigi/binfmt):(?<currentValue>qemu-v[0-9.]+)@(?<currentDigest>sha256:[0-9a-f]{64})"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "regex:^qemu-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Keep the repository's three-day cooldown for the generated Intentional CLI action pin.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchFileNames": [
+        ".github/actions/intentional/action.yml"
+      ],
+      "matchPackageNames": [
+        "wyrd-company/intentional-cli"
+      ],
+      "minimumReleaseAge": "3 days"
+    }
+  ]
+}

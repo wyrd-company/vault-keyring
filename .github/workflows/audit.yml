@@ -1,0 +1,40 @@
+name: audit
+
+# Checks the locked dependencies against the published vulnerability
+# advisories: on a schedule, so that a new advisory shows up without a change,
+# and when the lockfile changes. It is kept out of CI's check job so that a new
+# advisory does not block an unrelated pull request. deny.toml checks licenses
+# and sources offline.
+#
+# To accept an advisory that does not reach vault-keyring, ignore it by id in
+# .cargo/audit.toml with the reason and a review date.
+on:
+  schedule:
+    - cron: "37 13 * * *"
+  push:
+    branches: [main]
+    paths:
+      - Cargo.lock
+      - .cargo/audit.toml
+      - .github/workflows/audit.yml
+  pull_request:
+    paths:
+      - Cargo.lock
+      - .cargo/audit.toml
+      - .github/workflows/audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cargo:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c  # v2.91.2
+        with:
+          tool: cargo-audit@0.23.0
+      - run: cargo audit

@@ -1,0 +1,7 @@
+# The test image needs the program's sources and the tests that run in it.
+*
+!Cargo.toml
+!Cargo.lock
+!src
+!docs/specifications/configuration.schema.json
+!tests/clients

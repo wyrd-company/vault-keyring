@@ -1,0 +1,42 @@
+# vault-keyring
+
+vault-keyring is an operating system keyring for Linux that keeps its entries in OpenBao. Programs reach it through the freedesktop.org Secret Service on the D-Bus session bus. One Rust binary answers the bus, and its other commands register it and inspect its configuration.
+
+## Why this exists
+
+- A container or a remote workspace has no keyring, so programs keep logins in plain files or lose them at every rebuild.
+- A login copied between machines breaks when one of them renews it.
+
+## Outcomes
+
+- Programs work unmodified.
+- The keyring writes no login to the machine's disk.
+- One machine cannot read another's private logins. OpenBao policy alone decides which machines share what.
+- Nothing waits for an unlock prompt, and nothing runs while no program uses the keyring.
+- A store that cannot answer is an error, and never reads as an entry that does not exist.
+
+## Glossary
+
+- [Entry](docs/terms/entry.yml): one login, called an item in the code.
+- [Machine](docs/terms/machine.yml): one place with a session bus and access to OpenBao of its own.
+- [Store](docs/terms/store.yml): a path in OpenBao that holds entries.
+- [Private store](docs/terms/private-store.yml): the store that belongs to one machine.
+- [Shared store](docs/terms/shared-store.yml): a store that several machines use, for the entries that match its rules.
+
+## Orient
+
+[docs/technical-designs/architecture.yml](docs/technical-designs/architecture.yml) says how it works and why, and maps the modules.
+
+```tree
+.
+├── docs/examples/    # Configuration that a test loads
+├── src/              # Modules as the design maps them
+└── tests/clients/    # End-to-end tests with real programs, in a container
+```
+
+- Checks: `task check`, then `task test:openbao` and `task test:clients`, which need Docker. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
+
+## Thar be Dragons
+
+- Never point a test at a real OpenBao server or at the session bus you work in. `BAO_ADDR` and `DBUS_SESSION_BUS_ADDRESS` in your shell may name both. The tests start their own.
+- The repository is public. Keep the names of real machines, people and internal services out of it.

@@ -1,0 +1,4 @@
+$schema: https://refinery.systems/ontology/term
+title: Private store
+description: >-
+  The store that belongs to one machine. It holds every entry that no shared store takes.
