@@ -34,6 +34,11 @@ pub fn vault_path() -> Vec<String> {
     vec!["vault".to_owned()]
 }
 
+/// The path of the server's address.
+pub fn vault_address_path() -> Vec<String> {
+    [vault_path(), vec!["address".to_owned()]].concat()
+}
+
 impl Merged {
     pub fn new() -> Merged {
         Merged { value: Value::Object(Map::new()), ..Merged::default() }
@@ -57,20 +62,17 @@ impl Merged {
             }
         });
         // An `auth` mapping is bound to the server in effect in the layer
-        // that declared it: its own block's address in that layer, or else
-        // the top-level address merged up to that layer.
+        // that declared it: the address merged up to that layer, or the one
+        // that belongs with the token's variable.
         for path in declared {
-            let block = &path[..path.len() - 1];
-            let mut own = block.to_vec();
-            own.push("address".to_owned());
-            let address_path = if lookup(&layer.value, &own).is_some() || block == vault_path() {
-                own
-            } else {
-                [vault_path(), vec!["address".to_owned()]].concat()
+            let (address, source) = match &layer.token_address {
+                Some((address, source)) => (Some(address.clone()), Some(source.clone())),
+                None => {
+                    let at = vault_address_path();
+                    (lookup(&self.value, &at).and_then(Value::as_str).map(str::to_owned), self.origins.get(&at).cloned())
+                }
             };
-            let address = lookup(&self.value, &address_path).and_then(Value::as_str).map(str::to_owned);
             let server = address.as_deref().and_then(|address| VaultAddress::parse(address).ok()).map(|address| address.server_id());
-            let source = self.origins.get(&address_path).cloned();
             self.bindings.insert(path, Binding { server, address, source });
         }
     }

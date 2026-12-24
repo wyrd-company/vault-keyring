@@ -179,6 +179,8 @@ fn the_openbao_variables_are_aliases_in_their_documented_order() {
     let VaultAuth::Token(token) = machine.load().vault.auth else { panic!("a token is configured") };
     assert!(matches!(token.source, SecretSource::Value(value) if value.expose() == "b"));
     assert_eq!(machine.load().vault.address.to_string(), "http://bao.test/");
+    let machine = user(MINIMAL).env("BAO_ADDR", "http://bao.test").env("VAULT_KEYRING_VAULT_AUTH_MODE", "none");
+    assert_eq!(machine.load().vault.address.to_string(), "http://bao.test/");
     assert_eq!(machine.env("VAULT_KEYRING_VAULT_ADDRESS", "http://own.test").load().vault.address.to_string(), "http://own.test/");
 }
 
@@ -188,6 +190,31 @@ fn credentials_are_never_sent_to_a_server_they_were_not_set_for() {
     let problems = user(token).env("BAO_ADDR", "https://two.test").problems();
     assert!(problems.contains("bound to https://one.test") && problems.contains("the server is https://two.test"), "{problems}");
     user(token).env("BAO_ADDR", "https://ONE.test:443/").load();
+}
+
+#[test]
+fn a_token_variable_goes_only_to_the_server_of_its_own_pair() {
+    let machine = || user("private: { mount: kv, path: a }").env("VAULT_TOKEN", "v");
+    let problems = machine().env("VAULT_ADDR", "http://vault.test").env("BAO_ADDR", "http://bao.test").problems();
+    assert!(problems.contains("bound to http://vault.test") && problems.contains("the server is http://bao.test"), "{problems}");
+    machine().env("VAULT_ADDR", "http://bao.test/").env("BAO_ADDR", "http://bao.test").load();
+    // Alone, it is for the server in effect.
+    machine().env("BAO_ADDR", "http://bao.test").load();
+}
+
+#[test]
+fn a_token_that_is_out_of_place_is_not_repeated_in_a_problem() {
+    let private = "private: { mount: kv, path: a }";
+    for text in [
+        format!("vault:\n  - address: http://bao.test\n    auth: {{ mode: token, token: {{ value: hunter2 }} }}\n{private}"),
+        format!("vault: {{ address: {{ token: hunter2 }} }}\n{private}"),
+        format!("vault: {{ address: http://bao.test, auth: hunter2 }}\n{private}"),
+        "private: [hunter2]".to_owned(),
+        format!("vault: {{ address: http://bao.test, token: hunter2 }}\n{private}"),
+    ] {
+        let problems = user(&text).problems();
+        assert!(!problems.contains("hunter2"), "{problems}");
+    }
 }
 
 #[test]

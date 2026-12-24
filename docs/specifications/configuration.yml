@@ -6,7 +6,7 @@ description: |-
 
   Layers. From lowest precedence to highest: the schema's defaults, the system file, the user file, environment variables, then command-line flags. Mappings merge key by key. A list, such as `shared`, replaces the lower layer's list whole, and so does `vault.auth`. `vault-keyring register` reads the files alone, because the session bus starts the program with its own environment and no flags.
 
-  Names. Every scalar setting has an environment variable and a flag derived from its YAML path: `private.path` is `VAULT_KEYRING_PRIVATE_PATH` and `--private-path`. A list of strings is written as a JSON array in a variable or flag. The shared stores are set in files only. `BAO_ADDR` and then `VAULT_ADDR` are aliases of `vault.address`, and `BAO_TOKEN` and then `VAULT_TOKEN` stand for `vault.auth` set to `{ mode: token, token: { value: <token> } }`; a derived variable wins over its aliases. Other `VAULT_KEYRING_` variables are ignored.
+  Names. Every scalar setting has an environment variable and a flag derived from its YAML path: `private.path` is `VAULT_KEYRING_PRIVATE_PATH` and `--private-path`. A list of strings is written as a JSON array in a variable or flag. The shared stores are set in files only. `BAO_ADDR` and then `VAULT_ADDR` are aliases of `vault.address`, and `BAO_TOKEN` and then `VAULT_TOKEN` stand for `vault.auth` set to `{ mode: token, token: { value: <token> } }`; a derived variable wins over its aliases. `BAO_TOKEN` is for the server that `BAO_ADDR` names and `VAULT_TOKEN` for the one that `VAULT_ADDR` names, so either is refused when its own address is set and another one is in effect. Other `VAULT_KEYRING_` variables are ignored.
 
   Paths. A leading `~/` is the home directory. A relative path in a file, including a `unix://` socket address and a command's program named with a separator, is relative to that file's directory; one from a variable or flag is relative to the working directory. A program named without a separator is looked up on `PATH` only.
 
@@ -14,11 +14,11 @@ description: |-
 
   Shared stores. An item matches an entry of `match` when it has every attribute that the entry names and each value matches its pattern, in which `*` stands for any text. No two stores have the same mount and path, and no two shared stores have the same name.
 
-  Validation. Each file, the environment and the command line are validated on their own before they are merged, and then the merged result as a whole. Every problem is reported at once, with the setting and where its value came from.
+  Validation. Each file, the environment and the command line are validated on their own before they are merged, and then the merged result as a whole. Every problem is reported at once, with the setting and where its value came from. A problem never repeats a value that may hold a token, wherever in the file the token is.
 format: json-schema
 validation-criteria: |-
   A test loads `docs/examples/config.yml`. A test shows that the names of variables are unique and that the literal token has no flag.
 
-  Tests show each layer overriding the one below it, every problem reported together with its source, `register` refusing files that are complete only with the shell's variables, and a token refused for a server that it was not set for.
+  Tests show each layer overriding the one below it, every problem reported together with its source, `register` refusing files that are complete only with the shell's variables, and a token refused for a server that it was not set for, including a token variable whose own address variable names another server. A test shows that no problem repeats a token that is out of place.
 
   Tests show that a socket is reached from a relative address in a file and from `BAO_ADDR` with a CA file that does not exist, and that no variable that a client library or a proxy may use reaches a request.
