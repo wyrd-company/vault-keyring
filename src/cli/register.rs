@@ -48,19 +48,31 @@ async fn register(data_dir: Option<PathBuf>) -> Result<(), String> {
     let contents = format!("[D-BUS Service]\nName={BUS_NAME}\nExec={} serve\n", quoted(&program)?);
     write(&file, &contents).map_err(|error| format!("cannot write {}: {error}", file.display()))?;
     call(&bus, "ReloadConfig", &()).await?;
-    let known: Vec<String> = call(&bus, "ListActivatableNames", &()).await?.body().deserialize().map_err(|error| error.to_string())?;
-    if !known.iter().any(|name| name == BUS_NAME) {
-        return Err(format!(
-            "the session bus does not read {}, which was written. It reads `dbus-1/services` in the XDG_DATA_HOME it was started with, or else in `.local/share` in the home directory of the user's account",
+    prove(&bus, &program).await.map_err(|error| {
+        format!(
+            "{} was written, and {error}. The bus reads `dbus-1/services` in the XDG_DATA_HOME it was started with, or else in `.local/share` in the home directory of the user's account.",
             file.display()
-        ));
-    }
+        )
+    })?;
 
     println!("The session bus now starts {} as the keyring.", program.display());
     if running {
         println!("A {PROGRAM} process is running. It keeps its settings until it exits.");
     }
     Ok(())
+}
+
+/// Has the bus start the keyring, and checks that it started this program.
+/// Nothing else shows which service file it uses, or that the program runs in
+/// the environment of the bus. A process that was already running answers for
+/// the bus only when it is this same program.
+async fn prove(bus: &Connection, program: &Path) -> Result<(), String> {
+    call(bus, "StartServiceByName", &(BUS_NAME, 0u32)).await?;
+    match owner(bus).await? {
+        Some(owner) if owner.command.first().is_some_and(|started| Path::new(started) == program) => Ok(()),
+        Some(owner) => Err(format!("the session bus uses another program: {owner}")),
+        None => Err("the keyring stopped as soon as it was started".to_owned()),
+    }
 }
 
 async fn call<B: serde::Serialize + zbus::DynamicType>(bus: &Connection, member: &str, body: &B) -> Result<zbus::Message, String> {

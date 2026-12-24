@@ -57,8 +57,11 @@ def test_a_login_outlives_the_machine_and_is_not_on_its_disk(machines):
 
 
 def test_it_runs_only_while_something_uses_it(machines):
-    machine = machines("one", idle="1s")
+    machine = machines("one", idle="1s", register=False)
     assert not machine.has_process()
+    # To register, the bus starts it once.
+    machine.register()
+    wait_until(lambda: not machine.has_process(), "the process that proved the registration has exited")
     machine.store("first", "service", "a")
     assert machine.has_process()
     wait_until(lambda: not machine.has_process(), "the idle process has exited")
@@ -78,17 +81,25 @@ def test_an_unreachable_openbao_is_an_error_and_not_an_absent_login(machines):
 
 # register
 
+OWN_THE_NAME = f"""
+import time
+from jeepney.bus_messages import message_bus
+from jeepney.io.blocking import open_dbus_connection
+bus = open_dbus_connection()
+bus.send_and_get_reply(message_bus.RequestName("{BUS_NAME}"))
+time.sleep(60)
+"""
+
 
 def service_file(machine):
     return machine.home / f".local/share/dbus-1/services/{BUS_NAME}.service"
 
 
 def test_register_is_safe_to_repeat_and_says_when_a_process_keeps_its_settings(machines):
-    machine = machines("one")
+    machine = machines("one", register=False)
+    assert "keeps its settings" not in machine.register().stdout
     first = service_file(machine).read_text()
     assert f"Name={BUS_NAME}\nExec=/usr/local/bin/vault-keyring serve\n" in first
-    assert "keeps its settings" not in machine.register().stdout
-    machine.store("first", "service", "a")
     assert "keeps its settings until it exits" in machine.register().stdout
     assert service_file(machine).read_text() == first
 
@@ -122,11 +133,7 @@ def test_register_ignores_the_shell_and_changes_nothing_when_the_files_are_incom
 def test_register_never_takes_over_from_another_keyring(machines, how):
     machine = machines("one", register=False)
     if how == "running":
-        own_the_name = (
-            "import time; from jeepney.bus_messages import message_bus; from jeepney.io.blocking import open_dbus_connection\n"
-            f"bus = open_dbus_connection(); bus.send_and_get_reply(message_bus.RequestName('{BUS_NAME}')); time.sleep(60)"
-        )
-        other = subprocess.Popen(["python3", "-c", own_the_name], env=machine.env)
+        other = subprocess.Popen(["python3", "-c", OWN_THE_NAME], env=machine.env)
         wait_until(machine.has_process, "the other keyring is up")
         expected = "python3, process"
     else:
@@ -142,3 +149,29 @@ def test_register_never_takes_over_from_another_keyring(machines, how):
     if other:
         other.kill()
         other.wait()
+
+
+def test_register_fails_when_the_bus_uses_another_service_file(machines, tmp_path):
+    machine = machines("one", register=False)
+    # The bus was started with another XDG_DATA_HOME, which has a provider.
+    other = tmp_path / "other.py"
+    other.write_text("#!/usr/bin/python3\n" + OWN_THE_NAME)
+    other.chmod(0o755)
+    services = machine.home / ".local/share/dbus-1/services"
+    services.mkdir(parents=True)
+    (services / f"{BUS_NAME}.service").write_text(f"[D-BUS Service]\nName={BUS_NAME}\nExec={other}\n")
+    env = {"XDG_DATA_HOME": str(tmp_path / "elsewhere")}
+    result = machine.run("vault-keyring", "register", env=env, ok=False)
+    assert result.returncode == 1
+    assert "the session bus uses another program" in result.stderr and "XDG_DATA_HOME" in result.stderr
+
+
+def test_register_fails_when_the_program_cannot_run_in_the_environment_of_the_bus(machines, tmp_path):
+    machine = machines("one", register=False)
+    env = {"XDG_CONFIG_HOME": str(tmp_path / "elsewhere")}
+    config = tmp_path / "elsewhere/vault-keyring/config.yml"
+    config.parent.mkdir(parents=True)
+    machine.config.rename(config)
+    result = machine.run("vault-keyring", "register", env=env, ok=False)
+    assert result.returncode == 1
+    assert "StartServiceByName" in result.stderr
