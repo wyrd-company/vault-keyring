@@ -264,8 +264,8 @@ fn an_address_is_never_repeated_even_when_a_higher_layer_replaces_it() {
     }
     // An address that is right as far as anyone can tell.
     for address in ["http://one.test/hunter2", "http://hunter2", "unix:///hunter2"] {
-        let problems = user(&file(address)).env("BAO_ADDR", "http://two.test").problems();
-        assert!(problems.contains("vault.auth (from ") && !problems.contains("hunter2"), "{problems}");
+        let problems = user(&file(address)).env("BAO_ADDR", "http://two.test/swordfish").problems();
+        assert!(problems.contains("vault.auth (from ") && !problems.contains("hunter2") && !problems.contains("swordfish"), "{problems}");
     }
 }
 
