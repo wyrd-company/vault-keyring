@@ -21,7 +21,7 @@ features:
   share-logins: >-
     Sends entries whose attributes match a rule to a shared store, and serves them on every machine that OpenBao lets read it.
   protect-renewed-logins: >-
-    Refuses to delete an entry that has changed since the program deleting it read it over the same bus connection. `gh` works this way, so a machine holding an out-of-date GitHub login cannot remove its replacement.
+    Refuses to delete an entry that has changed since the program deleting it read it, over one bus connection and while the same keyring process is running. `gh` reads and deletes over one connection, so a machine holding an out-of-date GitHub login cannot remove its replacement.
   register-with-the-bus: >-
     Registers itself with a running session bus in one command.
 exclusions:
