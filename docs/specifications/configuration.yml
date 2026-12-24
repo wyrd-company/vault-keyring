@@ -1,0 +1,24 @@
+$schema: https://refinery.systems/ontology/specification
+description: |-
+  Defines how vault-keyring is configured. `docs/specifications/configuration.schema.json` is the raw definition: every setting, its type, its default and whether it is required. A copyable example is `docs/examples/config.yml`.
+
+  Files. `/etc/vault-keyring/config.yml`, then `$XDG_CONFIG_HOME/vault-keyring/config.yml`, with `~/.config` in place of `$XDG_CONFIG_HOME` when it is unset, empty or relative. `--config <path>` (`-c`) or `VAULT_KEYRING_CONFIG` names one file in place of these, and the flag wins over the variable. A named file that is missing is an error; a missing default file is skipped.
+
+  Layers. From lowest precedence to highest: the schema's defaults, the system file, the user file, environment variables, then command-line flags. Mappings merge key by key. A list, such as `shared`, replaces the lower layer's list whole, and so does `vault.auth`. `vault-keyring register` reads the files alone, because the session bus starts the program with its own environment and no flags.
+
+  Names. Every scalar setting has an environment variable and a flag derived from its YAML path: `private.path` is `VAULT_KEYRING_PRIVATE_PATH` and `--private-path`. A list of strings is written as a JSON array in a variable or flag. The shared stores are set in files only. `BAO_ADDR` and then `VAULT_ADDR` are aliases of `vault.address`, and `BAO_TOKEN` and then `VAULT_TOKEN` stand for `vault.auth` set to `{ mode: token, token: { value: <token> } }`; a derived variable wins over its aliases. `BAO_TOKEN` is for the server that `BAO_ADDR` names and `VAULT_TOKEN` for the one that `VAULT_ADDR` names, so either is refused when its own address is set and another one is in effect. Other `VAULT_KEYRING_` variables are ignored.
+
+  Paths. A leading `~/` is the home directory. A relative path in a file, including a `unix://` socket address and a command's program named with a separator, is relative to that file's directory; one from a variable or flag is relative to the working directory. A program named without a separator is looked up on `PATH` only.
+
+  OpenBao. `vault.address` is an `http://` or `https://` URL, or `unix://` and a socket's path; a socket uses no TLS setting, so the CA file is never read for it. Authentication is `none`, for a socket that authenticates its caller, or `token`. The token is read from exactly one of `file`, `command` (an argument array, with an optional `timeout`) or `value`, which is for development and tests and has no flag. It is read when it is first needed, and again when OpenBao refuses it. Authentication is bound to the server in effect in the layer that set it, so changing the address in a higher layer without the authentication is an error and never sends the token to another server. The client is built from the configuration alone: it reads no `BAO_*`, `VAULT_*` or proxy variable.
+
+  Shared stores. An item matches an entry of `match` when it has every attribute that the entry names and each value matches its pattern, in which `*` stands for any text. No two stores have the same mount and path, and no two shared stores have the same name.
+
+  Validation. Each file, the environment and the command line are validated on their own before they are merged, and then the merged result as a whole. Every problem is reported at once, with the setting and where its value came from. A problem never quotes a file, neither a value nor a name that is not a setting, because a token can be anywhere in a malformed one. For a setting that does not exist it lists those that do. An address with a user name or password is refused in every layer, also when a higher layer replaces it. When the authentication and the address belong to different servers, the problem names the sources of both addresses and neither address.
+format: json-schema
+validation-criteria: |-
+  A test loads `docs/examples/config.yml`. A test shows that the names of variables are unique and that the literal token has no flag.
+
+  Tests show each layer overriding the one below it, every problem reported together with its source, `register` refusing files that are complete only with the shell's variables, and a token refused for a server that it was not set for, including a token variable whose own address variable names another server. A test shows that no problem repeats a token that is out of place.
+
+  Tests show that a socket is reached from a relative address in a file and from `BAO_ADDR` with a CA file that does not exist, and that no variable that a client library or a proxy may use reaches a request.

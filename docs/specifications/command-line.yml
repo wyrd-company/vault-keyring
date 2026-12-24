@@ -1,0 +1,16 @@
+$schema: https://refinery.systems/ontology/specification
+description: |-
+  Defines the `vault-keyring` command line. `--help` on each command lists its flags, examples and exit codes.
+
+  `vault-keyring register` makes the program the keyring of the running session bus. It takes no flags and reads the configuration files only. It writes `org.freedesktop.secrets.service` to `$XDG_DATA_HOME/dbus-1/services/`, or `~/.local/share/dbus-1/services/`, with the path the program was started by, and asks the bus to reload. It then has the bus start the keyring, and fails unless the bus started this program, because nothing else shows that the bus reads the file it wrote and that the program runs in the environment of the bus. That process exits when it is idle. It refuses, and changes nothing, when another program has the keyring's name or that file is another program's. It is safe to run again. When a process of the keyring is already running, the bus starts nothing, so `register` writes the file, exits `0`, and says that the process keeps its settings until it exits and that the registration was not checked.
+
+  `vault-keyring serve` answers programs on the session bus until none has used it for `idle-timeout`, or the bus closes. The bus runs it. It takes the settings as flags.
+
+  `vault-keyring config validate` checks the configuration, and `vault-keyring config show` prints the merged configuration with the source of each value and `<redacted>` for a literal token. Both take the settings as flags and `--json`, and neither reads a token or contacts OpenBao.
+
+  Exit codes. `0`: the command did what it says. `1`: it could not, and the reason is on standard error. `2`: the command line or the configuration is wrong.
+format: cli
+validation-criteria: |-
+  Tests run `register` twice with the same result, with incomplete files, on a bus where another program is the keyring, over another program's service file, on a bus that reads another service file, with a configuration that the bus's environment does not lead to, and through a symbolic link in a path with a space.
+
+  A test shows that no process runs before it is registered or after the idle time.

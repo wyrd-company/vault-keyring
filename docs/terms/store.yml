@@ -1,0 +1,4 @@
+$schema: https://refinery.systems/ontology/term
+title: Store
+description: >-
+  A path in an OpenBao KV version 2 secrets engine that holds entries.

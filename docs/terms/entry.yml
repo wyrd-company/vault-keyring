@@ -1,0 +1,4 @@
+$schema: https://refinery.systems/ontology/term
+title: Entry
+description: >-
+  One login in the keyring: a secret, a label, and the attributes that identify it, such as the service and the user name. The Secret Service specification and the code call it an item.

@@ -1,0 +1,31 @@
+# Dependency policy, checked by `task lint` through `cargo deny`. Licenses and
+# sources are checked offline. Known vulnerabilities are checked by
+# .github/workflows/audit.yml, so that a new advisory does not block an
+# unrelated change.
+
+[graph]
+all-features = true
+
+[licenses]
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-3-Clause",
+  # webpki-root-certs, through reqwest's rustls-platform-verifier: the Mozilla root store.
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  # borrow-or-share, through jsonschema.
+  "MIT-0",
+  "Unicode-3.0",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

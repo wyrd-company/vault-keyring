@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../specifications/configuration.schema.json
+vault:
+  # A Unix socket, or a URL such as https://openbao.example.com:8200.
+  address: unix:///run/openbao/bao.sock
+  auth:
+    # The socket authenticates its caller. For a server that needs a token,
+    # use `mode: token` and `token: { file: <path> }`.
+    mode: none
+
+# This machine's own store. Give every machine a different path.
+private:
+  mount: kv
+  path: keyrings/machines/sample
+
+# Stores that several machines use. This one holds Alice's GitHub login.
+shared:
+  - name: alice
+    mount: kv
+    path: keyrings/people/alice
+    match:
+      - service: "gh:_refreshable:*"
+        username: alice

@@ -1,0 +1,4 @@
+$schema: https://refinery.systems/ontology/term
+title: Machine
+description: >-
+  One place with a session bus, a home directory and access to OpenBao of its own: a development container, a remote workspace or a build host.
