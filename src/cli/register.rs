@@ -35,12 +35,9 @@ async fn register(data_dir: Option<PathBuf>) -> Result<(), String> {
     let file = services.join(format!("{BUS_NAME}.service"));
     let bus = Connection::session().await.map_err(|error| format!("cannot reach the session bus: {error}"))?;
 
-    let running = match owner(&bus).await? {
-        Some(owner) if !owner.is_ours() => {
-            return Err(format!("another program already provides the keyring: {owner}. Stop it, and then register again."));
-        }
-        owner => owner.is_some(),
-    };
+    if let Some(owner) = owner(&bus).await?.filter(|owner| !owner.is_ours()) {
+        return Err(format!("another program already provides the keyring: {owner}. Stop it, and then register again."));
+    }
     if let Some(other) = other_provider(&file)? {
         return Err(format!("another program already provides the keyring: {} runs `{other}`. Remove that file first.", file.display()));
     }
@@ -48,15 +45,17 @@ async fn register(data_dir: Option<PathBuf>) -> Result<(), String> {
     let contents = format!("[D-BUS Service]\nName={BUS_NAME}\nExec={} serve\n", quoted(&program)?);
     write(&file, &contents).map_err(|error| format!("cannot write {}: {error}", file.display()))?;
     call(&bus, "ReloadConfig", &()).await?;
-    if running {
-        // The bus starts nothing while there is one, so nothing shows what it
-        // will start next.
+    // The bus says whether it started a process, because a program may use the
+    // keyring at the same moment.
+    let started = start(&bus).await;
+    if started == Ok(Started::AlreadyRunning) && owner(&bus).await?.is_none_or(|owner| owner.is_ours()) {
+        // Nothing shows what the bus will start next.
         println!("Wrote {}.", file.display());
         println!("A {PROGRAM} process is running. It keeps its settings until it exits.");
         println!("The registration is not checked: run `{PROGRAM} register` again once that process has exited.");
         return Ok(());
     }
-    prove(&bus, &program).await.map_err(|error| {
+    prove(&bus, &program, started).await.map_err(|error| {
         format!(
             "{} was written, and {error}. The bus reads `dbus-1/services` in the XDG_DATA_HOME it was started with, or else in `.local/share` in the home directory of the user's account.",
             file.display()
@@ -67,11 +66,23 @@ async fn register(data_dir: Option<PathBuf>) -> Result<(), String> {
     Ok(())
 }
 
-/// Has the bus start the keyring, and checks that it started this program.
-/// Nothing else shows which service file it uses, or that the program runs in
-/// the environment of the bus. No process may be running yet.
-async fn prove(bus: &Connection, program: &Path) -> Result<(), String> {
-    call(bus, "StartServiceByName", &(BUS_NAME, 0u32)).await?;
+#[derive(PartialEq, Eq)]
+enum Started {
+    Now,
+    AlreadyRunning,
+}
+
+/// Has the bus start the keyring. Nothing else shows which service file it
+/// uses, or that the program runs in the environment of the bus.
+async fn start(bus: &Connection) -> Result<Started, String> {
+    const ALREADY_RUNNING: u32 = 2;
+    let answer: u32 = call(bus, "StartServiceByName", &(BUS_NAME, 0u32)).await?.body().deserialize().map_err(|error| error.to_string())?;
+    Ok(if answer == ALREADY_RUNNING { Started::AlreadyRunning } else { Started::Now })
+}
+
+/// Checks that what the bus started is this program.
+async fn prove(bus: &Connection, program: &Path, started: Result<Started, String>) -> Result<(), String> {
+    started?;
     match owner(bus).await? {
         Some(owner) if owner.command.first().is_some_and(|started| Path::new(started) == program) => Ok(()),
         Some(owner) => Err(format!("the session bus uses another program: {owner}")),
