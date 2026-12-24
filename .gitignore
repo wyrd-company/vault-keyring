@@ -30,3 +30,4 @@ rustc-ice-*.txt
 .vscode/
 .task/
 __pycache__/
+node_modules/

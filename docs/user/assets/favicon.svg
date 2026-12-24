@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">vault-keyring</title>
+  <rect width="1024" height="1024" rx="200" fill="#15191F"/>
+  <g fill="none" stroke="#E8ECF1" stroke-width="80" stroke-linecap="round" stroke-linejoin="round">
+    <path id="ring" d="M310 505A232 232 0 1 1 718 451"/>
+    <path id="key" d="M310 505L192 850M232 734L306 766"/>
+    <rect x="452" y="470" width="416" height="396" rx="84" stroke="#15191F" stroke-width="152"/>
+    <rect x="452" y="470" width="416" height="396" rx="84" id="vault" fill="#15191F"/>
+  </g>
+  <circle id="wheel" cx="660" cy="668" r="80" fill="#F2B33D"/>
+</svg>

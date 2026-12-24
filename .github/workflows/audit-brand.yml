@@ -1,0 +1,38 @@
+name: audit-brand
+
+# The same check as audit.yml, for the tools that write the brand assets. They are not part of the program, so an advisory about them does not hold up a change to it.
+#
+# To accept an advisory, ignore it by id under auditConfig.ignoreGhsas in scripts/brand/pnpm-workspace.yaml with the reason and a review date.
+on:
+  schedule:
+    - cron: "43 13 * * *"
+  push:
+    branches: [main]
+    paths:
+      - scripts/brand/package.json
+      - scripts/brand/pnpm-lock.yaml
+      - scripts/brand/pnpm-workspace.yaml
+      - .github/workflows/audit-brand.yml
+  pull_request:
+    paths:
+      - scripts/brand/package.json
+      - scripts/brand/pnpm-lock.yaml
+      - scripts/brand/pnpm-workspace.yaml
+      - .github/workflows/audit-brand.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pnpm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          package_json_file: scripts/brand/package.json
+      - run: pnpm audit
+        working-directory: scripts/brand

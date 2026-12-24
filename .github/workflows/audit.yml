@@ -2,7 +2,7 @@ name: audit
 
 # Checks the locked dependencies against the published vulnerability
 # advisories: on a schedule, so that a new advisory shows up without a change,
-# and when the lockfile changes. It is kept out of CI's check job so that a new
+# and when the manifest or lockfile changes. It is kept out of CI's check job so that a new
 # advisory does not block an unrelated pull request. deny.toml checks licenses
 # and sources offline.
 #
@@ -15,11 +15,13 @@ on:
     branches: [main]
     paths:
       - Cargo.lock
+      - Cargo.toml
       - .cargo/audit.toml
       - .github/workflows/audit.yml
   pull_request:
     paths:
       - Cargo.lock
+      - Cargo.toml
       - .cargo/audit.toml
       - .github/workflows/audit.yml
   workflow_dispatch:
