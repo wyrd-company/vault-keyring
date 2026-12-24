@@ -1,0 +1,338 @@
+{
+  "$schema": "https://wyrd.foo/toha/schemas/applied-record/2",
+  "applications": [
+    {
+      "answers": {
+        "after_apply": "cargo update --workspace",
+        "announce": false,
+        "approval": false,
+        "ci_workflow": "ci",
+        "cloudflare_worker": false,
+        "default_branch": "main",
+        "github_release_archives": [
+          "x86_64-unknown-linux-musl vault-keyring-{version}-x86_64-unknown-linux-musl.tar.gz",
+          "aarch64-unknown-linux-musl vault-keyring-{version}-aarch64-unknown-linux-musl.tar.gz"
+        ],
+        "github_release_builds": [
+          "x86_64-unknown-linux-musl ubuntu-24.04",
+          "aarch64-unknown-linux-musl ubuntu-24.04-arm"
+        ],
+        "github_release_recipe": "./.github/actions/build-release",
+        "github_release_rehearsal_paths": [
+          ".intentional/**",
+          "Cargo.toml",
+          "Cargo.lock",
+          "rust-toolchain.toml",
+          "src/**"
+        ],
+        "github_release_rehearse": true,
+        "github_release_smoke_recipe": "./.github/actions/smoke-release",
+        "github_release_unit": "vault-keyring",
+        "homebrew_formula": "Formula/vault-keyring.rb",
+        "homebrew_formula_recipe": "./.github/actions/homebrew-formula",
+        "homebrew_from_release": true,
+        "homebrew_pull_request": false,
+        "homebrew_tap": "wyrd-company/homebrew-tools",
+        "homebrew_unit": "vault-keyring",
+        "hooks": [
+          "docs publish-docs.yml vault-keyring-docs follows=github-release,homebrew tag-input=ref permissions=contents:read secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY"
+        ],
+        "keep_staged_files": false,
+        "release_model": {
+          "$schema": "https://intentional.foo/schemas/release-model/1",
+          "paths": {
+            "config": ".intentional/config.yml",
+            "intents": ".intentional/intents",
+            "model": ".intentional/release-model.json"
+          },
+          "release_groups": {
+            "fixed": [],
+            "linked": []
+          },
+          "release_units": {
+            "vault-keyring": {
+              "changelog": "CHANGELOG.md",
+              "depends_on": [],
+              "disposition": "managed",
+              "ecosystems": [
+                "cargo"
+              ],
+              "path": ".",
+              "projections": [
+                {
+                  "adapter": "cargo",
+                  "file": "Cargo.toml",
+                  "generic": false,
+                  "mode": "committed",
+                  "native_identity": "vault-keyring",
+                  "workspace_file": "Cargo.toml"
+                },
+                {
+                  "adapter": "yaml",
+                  "file": "docs/user/docs.yml",
+                  "generic": true,
+                  "mode": "committed",
+                  "pointer": "/products/vault-keyring/version",
+                  "workspace_file": "docs/user/docs.yml"
+                }
+              ],
+              "release_record": "required",
+              "sources": [
+                {
+                  "detector": "cargo-package",
+                  "path": "Cargo.toml"
+                }
+              ],
+              "tags": {
+                "primary": {
+                  "role": "primary",
+                  "tag_after": [],
+                  "template": "{version}"
+                }
+              }
+            },
+            "vault-keyring-docs": {
+              "changelog": "docs/user/CHANGELOG.md",
+              "depends_on": [
+                "vault-keyring"
+              ],
+              "disposition": "managed",
+              "ecosystems": [],
+              "path": "docs/user",
+              "projections": [
+                {
+                  "adapter": "yaml",
+                  "file": "docs.yml",
+                  "generic": true,
+                  "mode": "committed",
+                  "pointer": "/products/vault-keyring/docs-version",
+                  "workspace_file": "docs/user/docs.yml"
+                }
+              ],
+              "release_record": "none",
+              "sources": [],
+              "tags": {
+                "primary": {
+                  "role": "primary",
+                  "tag_after": [],
+                  "template": "{id}@{version}"
+                }
+              }
+            }
+          },
+          "workspace_tags": {}
+        },
+        "requires_pull_requests": false,
+        "targets": [
+          "github-release",
+          "homebrew"
+        ]
+      },
+      "commit": "f169e5e378194ef92b7deca130c993c4275db41e",
+      "context": {},
+      "generated": "2026-12-24T11:17:31.483150149-08:00[America/Los_Angeles]",
+      "parts": [],
+      "paths": {
+        ".github/actions/intentional-release/branch-refs.sh": {
+          "blob": "ebbcd80d71e482ff65f6c21ca32b97d8ba2792ec",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/builds/collect.sh": {
+          "blob": "34dc326bd6314afd01617476aab1750834daecc1",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/builds/extract.sh": {
+          "blob": "cc4effda2d17b34143224ee043a5bcfbd4bdaf9a",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/builds/version.sh": {
+          "blob": "7120e17860b639be4ac10f295bd8f3abe40ad8f7",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/cut/action.yml": {
+          "blob": "036a772c86b75f26165c61a9e4677d8895462fa6",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/cut/cut.sh": {
+          "blob": "ad46e77a7e1f9b6406414b64293721066739399d",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/cut/hooks.sh": {
+          "blob": "e3129d03837e47437a2f17c1171821f46303c2e4",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/cut/release-contents.sh": {
+          "blob": "7e7d1f77ea6a4880822339469e402a3d3c0a08bb",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/describe/action.yml": {
+          "blob": "09a6d0083a11c7bb62693a7f9d4c0d759d9b9eff",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/describe/describe.sh": {
+          "blob": "d3adea5cc9cc6c4f278ff59666d0877c3874a3be",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/download/smoke-homebrew.sh": {
+          "blob": "375f5996111d81cdc60c70418f11cd70192844a7",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/install/action.yml": {
+          "blob": "2d7256197a9090adacf5aad786a98ab7403ecd1d",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/install/check-pin.sh": {
+          "blob": "538a97a90f6377b26e66ffd7f05fb0efdc048293",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/publish/download.sh": {
+          "blob": "81d69264b9816ef85df2021ebbb695539e5d8cd8",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/release-targets.jq": {
+          "blob": "cbea90985820544e5641a05cd9ed61aed5a7487f",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/release/claim.sh": {
+          "blob": "bfcfcd878c7c4fa9d1edcf59d3a89527424732e5",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/release/end.sh": {
+          "blob": "c6315d49751af5f371889a1672b59a0c4befc058",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/release/refs.sh": {
+          "blob": "cdc8a5459871c3829257d99602f625df663189cf",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/service.mjs": {
+          "blob": "4181df5febc9d1e6cfab53e3dffecc9d5dcb2619",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/stage/action.yml": {
+          "blob": "c18ccb02bed0c4cd08a5a32748458b5099a59cb0",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/stage/index.mjs": {
+          "blob": "47c6ee2771ead625a4369f279414352bb9c5535f",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/staged/check-draft.sh": {
+          "blob": "7943d9a427b98337976394f328be90d21a3b0088",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/staged/check-files.sh": {
+          "blob": "5af5b005fc0d32242566e42477e57abebf97e27e",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/staged/publish-notes.sh": {
+          "blob": "8e5717350f218f5b802b005cfc4ea8939ea821c7",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/standalone-refs.sh": {
+          "blob": "345958c40c4bdc63c001a6ca89ce404b937630de",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/start/start.sh": {
+          "blob": "e456db7b32cdd3d1dbf49b6ec3395e01fd9f6cc9",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/windows-imports/action.yml": {
+          "blob": "aa8dcc9d663c6d82fd1610c343dce9ddfdf2c64e",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/windows-imports/index.mjs": {
+          "blob": "45e4ac3f8c2e488f771ada03790648d5dd0b048a",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional/action.yml": {
+          "blob": "d0dbb1c722dcca54c8d22fe6643a7b5124563c65",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/intentional/plan.json": {
+          "blob": "77defad2b00247549e18a50cd9516baee5001102",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/intentional/renovate.json": {
+          "blob": "0701f6857d71dcde34dc6b32910922a5c451def0",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/workflows/abandon.yml": {
+          "blob": "1b036ef35fc504fd39a424ebfde66485267158c4",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/workflows/build.yml": {
+          "blob": "da60305f2e04610e4591c5dd2842f7794c1b781c",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/workflows/publish-github-release.yml": {
+          "blob": "689517ecc5cc24c9c81f58c7f01a28ecc17df8a3",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/workflows/publish-homebrew.yml": {
+          "blob": "cde60d78eef3d827e87ef320528a9460173ef187",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/workflows/rehearse.yml": {
+          "blob": "5cf42fa7faef75d207b9a2b2f3ec7d1d362a29ec",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/workflows/release.yml": {
+          "blob": "c341c24c4e70a7f270622356fa81b0a971e8d417",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/workflows/smoke.yml": {
+          "blob": "797535cc8bcfe44867991293d40fab74fdd6c504",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/workflows/version.yml": {
+          "blob": "bf2294dba42dfd0e5746f2a830f67d684bb117c7",
+          "mode": "100644",
+          "origin": "toha"
+        }
+      },
+      "source": "gh:wyrd-company/intentional-release#templates/release-chain",
+      "target": ".",
+      "template": "gh:wyrd-company/intentional-release#templates/release-chain",
+      "template_version": "0.5.4"
+    }
+  ]
+}

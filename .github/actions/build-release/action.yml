@@ -1,0 +1,51 @@
+name: Build a release archive
+description: Builds the statically linked program for the runner's own architecture and packs it with its license, README and changelog.
+
+inputs:
+  target:
+    description: The Rust target, such as x86_64-unknown-linux-musl.
+    required: true
+  output-directory:
+    description: The folder to write the archive to.
+    required: true
+  rehearsal:
+    description: Whether this is a rehearsal, of a commit that has no changelog entry yet.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Install the C compiler for musl
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools
+
+    - name: Build the program
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        rustup show active-toolchain || rustup toolchain install
+        rustup target add "$TARGET"
+        cargo build --release --locked --target "$TARGET"
+
+    - name: Pack the archive
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+        REHEARSAL: ${{ inputs.rehearsal }}
+      run: |
+        set -euo pipefail
+        version="$(cargo metadata --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "vault-keyring").version')"
+        files=(README.md LICENSE)
+        if [[ "$REHEARSAL" != true ]]; then
+          grep -qx "## $version" CHANGELOG.md || { echo "::error::CHANGELOG.md has no entry for $version."; exit 1; }
+        fi
+        if [[ -f CHANGELOG.md ]]; then
+          files+=(CHANGELOG.md)
+        fi
+        name="vault-keyring-$version-$TARGET"
+        mkdir -p "$OUTPUT_DIRECTORY" "$RUNNER_TEMP/$name"
+        cp "target/$TARGET/release/vault-keyring" "${files[@]}" "$RUNNER_TEMP/$name/"
+        tar -czf "$OUTPUT_DIRECTORY/$name.tar.gz" -C "$RUNNER_TEMP" "$name"
