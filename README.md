@@ -7,7 +7,7 @@
 
 # vault-keyring
 
-[![CI](https://github.com/wyrd-company/vault-keyring/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wyrd-company/vault-keyring/actions/workflows/ci.yml?query=branch%3Amain)
+[![CI](https://github.com/wyrd-company/vault-keyring/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wyrd-company/vault-keyring/actions/workflows/ci.yml?query=branch%3Amain) [![Release](https://img.shields.io/github/v/release/wyrd-company/vault-keyring)](https://github.com/wyrd-company/vault-keyring/releases/latest) [![Documentation](https://img.shields.io/badge/docs-wyrd.foo-A66A00)](https://wyrd.foo/docs/vault-keyring/)
 
 A Linux keyring that keeps its entries in OpenBao or HashiCorp Vault.
 
@@ -27,6 +27,12 @@ Programs such as `gh` keep your logins off the disk when the machine has a keyri
 - An OpenBao or HashiCorp Vault server with a KV version 2 secrets engine, and [a policy](https://wyrd.foo/docs/vault-keyring/set-up-openbao) for the machine.
 
 ## Install
+
+With [Homebrew](https://brew.sh), on x86_64 and aarch64:
+
+```sh
+brew install wyrd-company/tools/vault-keyring
+```
 
 From source, with a [Rust toolchain](https://rustup.rs):
 
