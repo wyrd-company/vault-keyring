@@ -111,8 +111,7 @@ impl Schema {
         entry.filter(|node| node.is_object()).map(|node| self.view(node))
     }
 
-    /// Whether a name in a path is one of the schema's own, or a position in
-    /// a list.
+    /// Whether a name is one of the schema's own.
     pub fn knows(&self, name: &str) -> bool {
         fn defines(node: &Value, name: &str) -> bool {
             match node {
@@ -124,7 +123,7 @@ impl Schema {
                 _ => false,
             }
         }
-        name.parse::<usize>().is_ok() || defines(&self.root, name)
+        defines(&self.root, name)
     }
 
     /// Every named property of an object, the object's own first, then each
@@ -272,6 +271,11 @@ impl<'a> View<'a> {
         let branches =
             self.get("oneOf").and_then(Value::as_array).into_iter().flatten().filter_map(|branch| branch.get("properties")?.as_object());
         own.into_iter().chain(branches)
+    }
+
+    /// A `oneOf` branch, by index.
+    pub fn branch(&self, index: usize) -> Option<&'a Value> {
+        self.get("oneOf")?.get(index)
     }
 
     /// The `oneOf` branch whose `mode` is `mode`, by index.

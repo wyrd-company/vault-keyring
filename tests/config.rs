@@ -139,8 +139,8 @@ fn shared_stores_need_rules_and_a_name_and_place_of_their_own() {
     let store = |name: &str, path: &str| json!({ "name": name, "mount": "kv", "path": path, "match": [{ "service": "gh:*" }] });
     assert_eq!(shared(json!([store("a", "a"), store("b", "b")])).load().shared.len(), 2);
     for (stores, expected) in [
-        (json!([store("a", "a"), store("a", "b")]), "has the name `a`"),
-        (json!([store("a", "a"), store("b", "a")]), "same mount and path as the shared store `a`"),
+        (json!([store("a", "a"), store("a", "b")]), "same name as the shared store at position 0"),
+        (json!([store("a", "a"), store("b", "a")]), "same mount and path as the shared store at position 0"),
         (json!([store("a", "keyrings/machines/sample")]), "same mount and path as the private store"),
         (json!([{ "name": "a", "mount": "kv", "path": "a", "match": [] }]), "shared.0.match"),
         (json!([{ "name": "a", "mount": "kv", "path": "a", "match": [{}] }]), "shared.0.match.0"),
@@ -188,7 +188,9 @@ fn the_openbao_variables_are_aliases_in_their_documented_order() {
 fn credentials_are_never_sent_to_a_server_they_were_not_set_for() {
     let token = "vault: { address: 'https://one.test', auth: { mode: token, token: { file: a } } }\nprivate: { mount: kv, path: a }";
     let problems = user(token).env("BAO_ADDR", "https://two.test").problems();
-    assert!(problems.contains("bound to https://one.test") && problems.contains("the server is https://two.test"), "{problems}");
+    assert!(problems.contains("is for the server that file ") && problems.contains("from environment variable BAO_ADDR"), "{problems}");
+    let problems = user("vault: { auth: { mode: none } }\nprivate: { mount: kv, path: a }").env("BAO_ADDR", "https://two.test").problems();
+    assert!(problems.contains("was set where no server was in effect"), "{problems}");
     user(token).env("BAO_ADDR", "https://ONE.test:443/").load();
 }
 
@@ -196,7 +198,8 @@ fn credentials_are_never_sent_to_a_server_they_were_not_set_for() {
 fn a_token_variable_goes_only_to_the_server_of_its_own_pair() {
     let machine = || user("private: { mount: kv, path: a }").env("VAULT_TOKEN", "v");
     let problems = machine().env("VAULT_ADDR", "http://vault.test").env("BAO_ADDR", "http://bao.test").problems();
-    assert!(problems.contains("bound to http://vault.test") && problems.contains("the server is http://bao.test"), "{problems}");
+    assert!(problems.contains("is for the server that environment variable VAULT_ADDR names"), "{problems}");
+    assert!(problems.contains("from environment variable BAO_ADDR"), "{problems}");
     machine().env("VAULT_ADDR", "http://bao.test/").env("BAO_ADDR", "http://bao.test").load();
     // Alone, it is for the server in effect.
     machine().env("BAO_ADDR", "http://bao.test").load();
@@ -220,6 +223,9 @@ fn a_token_that_is_out_of_place_is_not_repeated_in_a_problem() {
         format!("vault: {{ hunter2, hunter2 }}\n{private}"),
         format!("vault: {{ address: http://bao.test, auth: {{ mode: none, hunter2: a }} }}\n{private}"),
         "shared: [{ name: a, mount: kv, path: a, match: [{ hunter2: 1 }] }]".to_owned(),
+        with(
+            "shared: [{ name: hunter2, mount: kv, path: a, match: [{ a: b }] }, { name: hunter2, mount: kv, path: a, match: [{ a: b }] }]",
+        ),
         "hunter2: hunter2".to_owned(),
         "vault: *hunter2".to_owned(),
         format!("vault: {{ address: 'http://a:hunter2@bao.test', auth: {{ mode: none }} }}\n{private}"),
@@ -228,6 +234,48 @@ fn a_token_that_is_out_of_place_is_not_repeated_in_a_problem() {
         let problems = user(&text).problems();
         assert!(!problems.contains("hunter2"), "{problems}");
     }
+}
+
+#[test]
+fn a_name_made_of_digits_is_not_taken_for_a_position() {
+    let problems = user(&with("shared: [{ name: a, mount: kv, path: a, match: [{ 271828: 1 }] }]")).problems();
+    assert!(problems.contains("shared.0.match.0.<name>") && !problems.contains("271828"), "{problems}");
+}
+
+#[test]
+fn an_address_is_never_repeated_even_when_a_higher_layer_replaces_it() {
+    let file = |address: &str| {
+        format!("vault: {{ address: '{address}', auth: {{ mode: token, token: {{ file: a }} }} }}\nprivate: {{ mount: kv, path: a }}")
+    };
+    let refused = ["http://a:hunter2@one.test", "http://hunter2@one.test", "http://one.test:hunter2"];
+    for address in refused {
+        for machine in [
+            user(&file(address)),
+            user(&file(address)).env("BAO_ADDR", "http://two.test"),
+            // The address and the token of the environment replace both.
+            user(&file(address)).env("BAO_ADDR", "http://two.test").env("BAO_TOKEN", "b"),
+            user(&file("http://one.test")).env("BAO_ADDR", address).env("BAO_TOKEN", "b"),
+            user(&file("http://one.test")).env("BAO_ADDR", "http://two.test").env("VAULT_ADDR", address).env("VAULT_TOKEN", "v"),
+        ] {
+            let problems = machine.problems();
+            assert!(problems.contains("vault.address (from ") && !problems.contains("hunter2"), "{problems}");
+            assert_eq!(problems.matches("vault.address").count(), 1, "{problems}");
+        }
+    }
+    // An address that is right as far as anyone can tell.
+    for address in ["http://one.test/hunter2", "http://hunter2", "unix:///hunter2"] {
+        let problems = user(&file(address)).env("BAO_ADDR", "http://two.test").problems();
+        assert!(problems.contains("vault.auth (from ") && !problems.contains("hunter2"), "{problems}");
+    }
+}
+
+#[test]
+fn a_setting_that_does_not_belong_to_a_mode_is_not_offered() {
+    let auth = |auth: &str| user(&format!("vault: {{ address: 'http://bao.test', auth: {auth} }}\nprivate: {{ mount: kv, path: a }}"));
+    let problems = auth("{ mode: none, token: { value: hunter2 } }").problems();
+    assert!(problems.contains("the only setting is `mode`") && !problems.contains("`token`"), "{problems}");
+    let problems = auth("{ mode: token, token: { file: a }, other: b }").problems();
+    assert!(problems.contains("the settings are `mode` and `token`"), "{problems}");
 }
 
 #[test]

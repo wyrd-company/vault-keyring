@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::layer::{Source, sources_under};
-use super::merge::{Binding, Merged, lookup, vault_path};
+use super::merge::{Merged, lookup, vault_path};
 use super::schema::Schema;
 use super::secret::{SecretSetting, SecretSource, SecretString, parse_duration};
 use super::{Inputs, Problem};
@@ -142,14 +142,14 @@ impl Builder<'_> {
         for (index, store) in stores.iter().enumerate() {
             let at = join(&at, &index.to_string());
             let earlier = &stores[..index];
-            if earlier.iter().any(|other| other.name == store.name) {
-                self.problem(&at, format!("has the name `{}`, which an earlier shared store has", store.name));
+            if let Some(other) = earlier.iter().position(|other| other.name == store.name) {
+                self.problem(&at, format!("has the same name as the shared store at position {other}"));
             }
             if Some(&store.location) == private {
                 self.problem(&at, "is at the same mount and path as the private store");
             }
-            if let Some(other) = earlier.iter().find(|other| other.location == store.location) {
-                self.problem(&at, format!("is at the same mount and path as the shared store `{}`", other.name));
+            if let Some(other) = earlier.iter().position(|other| other.location == store.location) {
+                self.problem(&at, format!("is at the same mount and path as the shared store at position {other}"));
             }
         }
         stores
@@ -191,21 +191,10 @@ impl Builder<'_> {
         Some(SecretSetting { source, dir })
     }
 
-    fn address(&mut self, at: &[String]) -> Option<VaultAddress> {
-        let text = self.string(at)?;
-        match VaultAddress::parse(&text) {
-            Ok(address) => Some(address),
-            Err(message) => {
-                self.problem(at, message);
-                None
-            }
-        }
-    }
-
     /// The OpenBao server, whose `auth` must be bound to it.
     fn vault(&mut self) -> Option<VaultConnection> {
         let block = vault_path();
-        let address = self.address(&join(&block, "address"))?;
+        let address = VaultAddress::parse(&self.string(&join(&block, "address"))?).expect("each layer's address was checked");
         let auth_path = join(&block, "auth");
         self.get(&auth_path)?;
         self.check_binding(&auth_path, &address, &join(&block, "address"))?;
@@ -218,23 +207,19 @@ impl Builder<'_> {
         })
     }
 
-    fn bound_to(&self, binding: &Binding) -> String {
-        match (&binding.address, &binding.source) {
-            (Some(address), Some(source)) => format!("is bound to {address}, the server in effect where it was set ({source})"),
-            (Some(address), None) => format!("is bound to {address}"),
-            _ => "was set where no server was in effect, so it is bound to none".to_owned(),
-        }
-    }
-
     /// Fails unless the `auth` mapping at `auth_path` is bound to `address`.
+    /// The message says where the two addresses came from and quotes neither.
     fn check_binding(&mut self, auth_path: &[String], address: &VaultAddress, address_path: &[String]) -> Option<()> {
         let binding = self.merged.bindings.get(auth_path).cloned();
         if binding.as_ref().and_then(|binding| binding.server.as_ref()) == Some(&address.server_id()) {
             return Some(());
         }
-        let bound = binding.map(|binding| self.bound_to(&binding)).unwrap_or_default();
+        let bound = match binding.and_then(|binding| binding.source) {
+            Some(source) => format!("is for the server that {source} names"),
+            None => "was set where no server was in effect".to_owned(),
+        };
         let address_source = sources_under(&self.merged.origins, address_path).unwrap_or_else(|| "default".to_owned());
-        self.problem(auth_path, format!("{bound}, but the server is {address} (from {address_source}); set the authentication in the same place as the address it is for"));
+        self.problem(auth_path, format!("{bound}, but the server in effect is another one, from {address_source}: set the authentication in the same place as the address it is for"));
         None
     }
 

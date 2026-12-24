@@ -24,8 +24,7 @@ pub struct Merged {
 pub struct Binding {
     /// The server, normalised; `None` when no server was in effect.
     pub server: Option<String>,
-    /// The address as written, for messages.
-    pub address: Option<String>,
+    /// Where that server's address came from.
     pub source: Option<Source>,
 }
 
@@ -73,7 +72,7 @@ impl Merged {
                 }
             };
             let server = address.as_deref().and_then(|address| VaultAddress::parse(address).ok()).map(|address| address.server_id());
-            self.bindings.insert(path, Binding { server, address, source });
+            self.bindings.insert(path, Binding { server, source });
         }
     }
 

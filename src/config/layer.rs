@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 use super::merge::vault_address_path;
 use super::schema::{Kind, Schema, Unit, View};
 use super::{Inputs, Problem};
+use crate::vault::VaultAddress;
 
 /// Where a value came from.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -242,6 +243,8 @@ const SOURCES: [&str; 3] = ["value", "file", "command"];
 /// layer is never hidden by a higher one.
 pub fn check(schema: &Schema, layer: &mut Layer, problems: &mut Vec<Problem>) {
     let mut explained = Vec::<Vec<String>>::new();
+    // What is wrong with an address that the schema's pattern lets through.
+    let mut addresses = Vec::<(Vec<String>, String)>::new();
     // Schema errors, each with its path and whether it is a `oneOf` failure,
     // filtered once every secret and `auth` mapping has been explained.
     let mut found = Vec::<(Vec<String>, bool, String)>::new();
@@ -270,36 +273,65 @@ pub fn check(schema: &Schema, layer: &mut Layer, problems: &mut Vec<Problem>) {
             let validator = jsonschema::draft202012::options().build(&sub).expect("the committed schema compiles");
             for error in validator.iter_errors(value) {
                 let at: Vec<String> = path.iter().cloned().chain(segments(error.instance_path())).collect();
-                let message = describe(schema, &at, &error);
-                found.push((at, is_one_of(&error), message));
+                let holder = if at == path { view.branch(branch).map(|node| schema.view(node)) } else { schema.at(&at) };
+                found.push((at, is_one_of(&error), describe(schema, holder, &error)));
+            }
+        }
+        _ if view.is("vault-address") => {
+            if let Some(Err(message)) = value.as_str().map(VaultAddress::parse) {
+                addresses.push((path.to_vec(), message));
             }
         }
         _ => {}
     });
     for error in schema.validator.iter_errors(&value) {
         let path: Vec<String> = segments(error.instance_path()).collect();
-        let message = describe(schema, &path, &error);
+        let message = describe(schema, schema.at(&path), &error);
         found.push((path, is_one_of(&error), message));
+    }
+    for (path, message) in addresses {
+        if !found.iter().any(|(at, ..)| *at == path) {
+            found.push((path, false, message));
+        }
+    }
+    // The address of the token's variable, unless it is the layer's address.
+    if let Some((address, source)) = &layer.token_address
+        && layer.origins.get(&vault_address_path()) != Some(source)
+        && let Err(message) = VaultAddress::parse(address)
+    {
+        problems.push(Problem::new(&vault_address_path(), Some(source.to_string()), message));
     }
     for (path, one_of, message) in found {
         if !(one_of && explained.contains(&path)) {
             let source = layer.source_of(&path);
-            let shown: Vec<String> = path.into_iter().map(|name| if schema.knows(&name) { name } else { "<name>".to_owned() }).collect();
-            problems.push(Problem::new(&shown, source, message));
+            problems.push(Problem::new(&shown(schema, &value, path), source, message));
         }
     }
     layer.value = value;
 }
 
+/// A path for a message: positions in lists, and names that the schema has.
+fn shown(schema: &Schema, value: &Value, path: Vec<String>) -> Vec<String> {
+    let mut at = Some(value);
+    path.into_iter()
+        .map(|name| {
+            let position = at.is_some_and(Value::is_array);
+            at = at.and_then(|value| if position { value.get(name.parse::<usize>().ok()?) } else { value.get(&name) });
+            if position || schema.knows(&name) { name } else { "<name>".to_owned() }
+        })
+        .collect()
+}
+
 /// What is wrong, without quoting the file: in a malformed one a token can be
-/// anywhere, and a missing space makes it a part of a setting's name.
-fn describe(schema: &Schema, path: &[String], error: &jsonschema::ValidationError<'_>) -> String {
+/// anywhere, and a missing space makes it a part of a setting's name. `holder`
+/// is the schema of the mapping or value that the error is about.
+fn describe(schema: &Schema, holder: Option<View<'_>>, error: &jsonschema::ValidationError<'_>) -> String {
     if !matches!(error.kind(), ValidationErrorKind::AdditionalProperties { .. }) {
         return error.masked().to_string();
     }
-    let names: Vec<&str> =
-        schema.at(path).map(|view| schema.children(&view).into_iter().map(|(name, _)| name).collect()).unwrap_or_default();
-    format!("holds a setting that does not exist here: the settings are {}", quoted(&names, "and"))
+    let names: Vec<&str> = holder.map(|view| schema.children(&view).into_iter().map(|(name, _)| name).collect()).unwrap_or_default();
+    let are = if names.len() == 1 { "the only setting is" } else { "the settings are" };
+    format!("holds a setting that does not exist here: {are} {}", quoted(&names, "and"))
 }
 
 fn is_one_of(error: &jsonschema::ValidationError<'_>) -> bool {
