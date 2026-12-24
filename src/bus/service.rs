@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use futures_util::stream::{self, StreamExt, TryStreamExt};
 use serde::Serialize;
 use zbus::message::{Body, Flags, Header};
 use zbus::{Connection, DynamicType, Message, ObjectPath, OwnedObjectPath, OwnedVariant, Variant};
@@ -32,8 +31,6 @@ const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 const INTROSPECTABLE: &str = "org.freedesktop.DBus.Introspectable";
 const PEER: &str = "org.freedesktop.DBus.Peer";
 
-const READS_AT_ONCE: usize = 16;
-
 /// A secret on the bus: its session, the encoding's parameters, the encoded
 /// value and its content type.
 type WireSecret = (OwnedObjectPath, Vec<u8>, Vec<u8>, String);
@@ -57,7 +54,10 @@ impl From<KeyringError> for CallError {
     fn from(error: KeyringError) -> CallError {
         let name = match &error {
             KeyringError::Missing(_) => NO_SUCH_OBJECT,
-            KeyringError::Exists(_) | KeyringError::Changed(_) | KeyringError::Store(StoreError::Failed(_)) => FAILED,
+            KeyringError::Exists(_)
+            | KeyringError::Changed(_)
+            | KeyringError::CallerGone(_)
+            | KeyringError::Store(StoreError::Failed(_)) => FAILED,
             KeyringError::Store(StoreError::Denied(_)) => ACCESS_DENIED,
         };
         CallError(name, error.to_string())
@@ -408,26 +408,12 @@ impl Service {
         session: OwnedObjectPath,
     ) -> Result<HashMap<OwnedObjectPath, WireSecret>, CallError> {
         let opened = self.session(caller, session.as_str())?;
-        let items: Vec<(OwnedObjectPath, ItemRef)> = paths
-            .iter()
-            .filter_map(|path| match self.object(path.as_str()) {
-                Ok(Object::Item(item)) => Some((path.clone(), item)),
-                _ => None,
-            })
-            .collect();
-        let (opened, session) = (&opened, &session);
-        stream::iter(items)
-            .map(|(path, item)| async move {
-                match self.keyring.read(caller, &item).await {
-                    Ok(found) => Ok(Some((path, wire_secret(session.clone(), opened, found)))),
-                    Err(KeyringError::Missing(_)) => Ok(None),
-                    Err(error) => Err(error.into()),
-                }
-            })
-            .buffer_unordered(READS_AT_ONCE)
-            .try_filter_map(|found| std::future::ready(Ok(found)))
-            .try_collect()
-            .await
+        let items = paths.iter().filter_map(|path| match self.object(path.as_str()) {
+            Ok(Object::Item(item)) => Some(item),
+            _ => None,
+        });
+        let found = self.keyring.read_all(caller, items.collect()).await?;
+        Ok(found.into_iter().map(|(item, found)| (self.path(&item), wire_secret(session.clone(), &opened, found))).collect())
     }
 
     /// Tells listeners about a change made through this process.

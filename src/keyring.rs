@@ -90,6 +90,9 @@ pub enum KeyringError {
     Exists(ItemId),
     /// The item was changed after the caller last saw it, and stays.
     Changed(ItemId),
+    /// The caller left before its delete was made, and with it went what it
+    /// last saw.
+    CallerGone(ItemId),
     Store(StoreError),
 }
 
@@ -101,6 +104,7 @@ impl fmt::Display for KeyringError {
             KeyringError::Changed(id) => {
                 write!(f, "the entry {id} was not deleted, because it changed after it was read")
             }
+            KeyringError::CallerGone(id) => write!(f, "the entry {id} was not deleted, because the program that asked for it has gone"),
             KeyringError::Store(error) => error.fmt(f),
         }
     }
@@ -210,6 +214,28 @@ impl Keyring {
         Ok(found)
     }
 
+    /// Those of `items` that exist, read as [`Keyring::read`] does. None of
+    /// them counts as read unless all of them could be: a caller that gets an
+    /// error was given no secret.
+    pub async fn read_all(&self, caller: &Caller, items: Vec<ItemRef>) -> Result<Vec<(ItemRef, Item)>, KeyringError> {
+        let found: Vec<(ItemRef, u64, Item)> = stream::iter(items)
+            .map(|item| async move {
+                match self.current(&item).await {
+                    Ok((version, found)) => Ok(Some((item, version, found))),
+                    Err(KeyringError::Missing(_)) => Ok(None),
+                    Err(error) => Err(error),
+                }
+            })
+            .buffered(READS_AT_ONCE)
+            .try_filter_map(|found| std::future::ready(Ok(found)))
+            .try_collect()
+            .await?;
+        for (item, version, _) in &found {
+            self.remember(caller, item, *version);
+        }
+        Ok(found.into_iter().map(|(item, _, found)| (item, found)).collect())
+    }
+
     /// Creates an item, or replaces the one with the same attributes.
     pub async fn create(&self, caller: &Caller, new: NewItem, replace: bool) -> Result<Created, KeyringError> {
         let place = self.owner(&new.attributes).await?;
@@ -253,7 +279,13 @@ impl Keyring {
     /// its current version when the caller did neither.
     pub async fn delete(&self, caller: &Caller, item: &ItemRef) -> Result<(), KeyringError> {
         let (current, _) = self.current(item).await?;
-        let expected = self.last_seen(caller, item).unwrap_or(current);
+        // Looked up as late as possible, and together with whether the caller
+        // is still here: a caller that left would otherwise look like one
+        // that never read the item.
+        let expected = match self.seen.lock().unwrap().get(caller) {
+            Some(versions) => versions.get(item).copied().unwrap_or(current),
+            None => return Err(KeyringError::CallerGone(item.id.clone())),
+        };
         if expected != current {
             return Err(KeyringError::Changed(item.id.clone()));
         }
@@ -331,10 +363,6 @@ impl Keyring {
         if let Some(versions) = self.seen.lock().unwrap().get_mut(caller) {
             versions.remove(item);
         }
-    }
-
-    fn last_seen(&self, caller: &Caller, item: &ItemRef) -> Option<u64> {
-        self.seen.lock().unwrap().get(caller)?.get(item).copied()
     }
 }
 

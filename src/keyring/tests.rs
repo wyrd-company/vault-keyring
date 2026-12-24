@@ -174,8 +174,18 @@ async fn a_caller_that_left_is_forgotten_even_when_an_answer_to_it_comes_late() 
 async fn two_machines_that_create_the_same_item_at_once_make_one() {
     let shared = MemoryStore::default();
     let (one, two) = (Machine::new(&shared), Machine::new(&shared));
-    tokio::join!(one.save(LOGIN, "one"), two.save(LOGIN, "two"));
-    assert!(one.read(LOGIN).await.is_some());
+    // Both read that there is no item before either writes.
+    let (first, second) = tokio::join!(
+        one.keyring.create(&one.program, new_item(LOGIN, "one"), true),
+        two.keyring.create(&two.program, new_item(LOGIN, "two"), true)
+    );
+    // One of them, whichever was second, found the other's item and wrote again.
+    let last = match (first.unwrap().replaced, second.unwrap().replaced) {
+        (true, false) => "one",
+        (false, true) => "two",
+        both => panic!("neither or both wrote again: {both:?}"),
+    };
+    assert_eq!(one.read(LOGIN).await.as_deref(), Some(last));
     assert_eq!(one.keyring.search(&Attributes::new()).await.unwrap().len(), 1);
 }
 
@@ -293,4 +303,34 @@ fn a_star_matches_any_text_and_the_rest_matches_itself() {
     for (pattern, text) in [("a", "ab"), ("a*c", "ab"), ("ab*bc", "abc"), ("*b*", "ac"), ("", "a"), ("A*", "a")] {
         assert!(!pattern_matches(pattern, text), "{pattern} {text}");
     }
+}
+
+#[tokio::test]
+async fn a_caller_that_leaves_while_its_delete_is_under_way_deletes_nothing() {
+    let shared = MemoryStore::default();
+    let (one, two) = (Machine::new(&shared), Machine::new(&shared));
+    let item = one.save(LOGIN, "first").await;
+    two.read(LOGIN).await;
+    one.save(LOGIN, "renewed").await;
+    // The store gives way in the middle of the delete.
+    let (deleted, ()) = tokio::join!(two.keyring.delete(&two.program, &item), async { two.keyring.disconnected(&two.program) });
+    assert!(matches!(deleted, Err(KeyringError::CallerGone(_))), "{deleted:?}");
+    assert_eq!(one.read(LOGIN).await.as_deref(), Some("renewed"));
+}
+
+#[tokio::test]
+async fn a_batch_that_fails_counts_as_no_read_of_any_item() {
+    let shared = MemoryStore::default();
+    let (one, two) = (Machine::new(&shared), Machine::new(&shared));
+    let login = one.save(LOGIN, "first").await;
+    let other = two.save(OTHER, "other").await;
+    two.read(LOGIN).await;
+    one.save(LOGIN, "renewed").await;
+    two.private.set_unreadable(other.id.clone());
+    two.keyring.read_all(&two.program, vec![login.clone(), other]).await.unwrap_err();
+    assert!(is_changed(&two.keyring.delete(&two.program, &login).await));
+    // One that succeeds counts, and leaves out what does not exist.
+    let missing = ItemRef { place: 0, id: ItemId::of(&attributes(&[("a", "b")])) };
+    assert_eq!(two.keyring.read_all(&two.program, vec![login.clone(), missing]).await.unwrap().len(), 1);
+    two.keyring.delete(&two.program, &login).await.unwrap();
 }
