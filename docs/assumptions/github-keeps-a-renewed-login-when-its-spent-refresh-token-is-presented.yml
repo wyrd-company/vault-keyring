@@ -1,0 +1,13 @@
+$schema: https://refinery.systems/ontology/assumption
+description: >-
+  When a program presents a GitHub refresh token that another program has already spent, GitHub rejects that request and leaves the login that replaced it valid.
+evidence:
+  - >-
+      Unproven as of 2026-12-24. GitHub documents that a refresh token stops working once it is used. It does not say whether presenting it again also revokes its replacement, which some OAuth servers do.
+  - >-
+      `gh` 2.108.0 relies on the same behaviour. When GitHub rejects a refresh token, `gh` re-reads its store for about a second and uses a login another process stored in the meantime (`credentialRotatedByPeer` in `internal/config/refreshable.go`). The pull request that added this, https://github.com/cli/cli/pull/15159, states that the race was not reproduced by hand.
+  - >-
+      To prove it, build `gh` at tag `v2.108.0` with `make debug`. The released program ignores `GH_INTERNAL_AT_EXPIRES_IN`, the variable that forces a renewal. On a test account, sign in with `gh auth login` and copy the stored entry into a second, separate keyring. Run `GH_INTERNAL_AT_EXPIRES_IN=1 GH_DEBUG=api gh api user` with the first keyring, and then with the second, which presents the spent token. The run counts only if the debug output shows a request to `login/oauth/access_token` both times, the first stored a different refresh token, and the second was rejected. The assumption holds if the released `gh` then still answers `gh api user` with the first keyring, and the debug build can renew it once more.
+  - >-
+      If it does not hold, a renewing login cannot be shared until renewals are coordinated between machines, including a machine that read the login before another renewed it, and the renewal that `gh auth logout` can make. The keyring sees only one sign that a renewal is starting, the entry named `gh:_write_check` that `gh` writes first (`checkCredentialStorageWritable`). It names no account, and `gh auth logout` does not write it, so it is a lead and not a solution. A login that does not expire is not an alternative, because `gh` keeps a second copy of it under an empty user name, which signing out on another machine does not remove.
+end-descendant-type: technical-design
