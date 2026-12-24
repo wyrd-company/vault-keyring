@@ -8,8 +8,8 @@
     {
       "customType": "regex",
       "description": "Track the tools that the Taskfile and CI install, which have to agree.",
-      "managerFilePatterns": ["/^Taskfile\\.yml$/", "/^\\.github/workflows/ci\\.yml$/"],
-      "matchStrings": ["(?<depName>cargo-deny|rumdl|ryl)(?:@|==)(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "managerFilePatterns": ["/^Taskfile\\.yml$/", "/^\\.github/workflows/(audit|ci)\\.yml$/"],
+      "matchStrings": ["(?<depName>cargo-audit|cargo-deny|rumdl|ryl)(?:@|==)(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "crate"
     },
     {

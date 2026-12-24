@@ -165,7 +165,7 @@
           "name": "vault-auth-token-command",
           "required": false,
           "value": {
-            "type": "json"
+            "type": "string-list"
           }
         },
         {
@@ -410,7 +410,7 @@
               "name": "vault-auth-token-command",
               "required": false,
               "value": {
-                "type": "json"
+                "type": "string-list"
               }
             },
             {
@@ -634,7 +634,7 @@
               "name": "vault-auth-token-command",
               "required": false,
               "value": {
-                "type": "json"
+                "type": "string-list"
               }
             },
             {

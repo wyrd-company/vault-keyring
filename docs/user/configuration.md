@@ -32,6 +32,9 @@ A mapping merges with the same mapping of a lower source, key by key. A list, su
 
 How long the process stays after the last request, when no program is using it.
 
+A number and a unit: `ms`, `s`, `m` or `h`.
+
+- Type: a string.
 - Default: `60s`.
 - Environment: `VAULT_KEYRING_IDLE_TIMEOUT`. Flag: `--idle-timeout`.
 
@@ -39,10 +42,15 @@ How long the process stays after the last request, when no program is using it.
 
 The store that belongs to this machine alone. Its path is different on every machine.
 
+- Type: a mapping.
+
 ### `private.mount`
 
 The mount path of a KV version 2 secrets engine.
 
+Parts separated by `/`, of letters, digits, `.`, `_`, `@` and `-`. No part is `.` or `..`.
+
+- Type: a string.
 - Required.
 - Environment: `VAULT_KEYRING_PRIVATE_MOUNT`. Flag: `--private-mount`.
 - Example: `kv`.
@@ -51,6 +59,9 @@ The mount path of a KV version 2 secrets engine.
 
 The path of the store under the mount.
 
+Parts separated by `/`, of letters, digits, `.`, `_`, `@` and `-`. No part is `.` or `..`.
+
+- Type: a string.
 - Required.
 - Environment: `VAULT_KEYRING_PRIVATE_PATH`. Flag: `--private-path`.
 - Example: `keyrings/machines/sample`.
@@ -59,6 +70,9 @@ The path of the store under the mount.
 
 How long one request to OpenBao may take.
 
+A number and a unit: `ms`, `s`, `m` or `h`.
+
+- Type: a string.
 - Default: `5s`.
 - Environment: `VAULT_KEYRING_REQUEST_TIMEOUT`. Flag: `--request-timeout`.
 
@@ -66,24 +80,28 @@ How long one request to OpenBao may take.
 
 The stores that several machines use. An item belongs to the first one that OpenBao gives this machine and whose rules match it, and otherwise to the private store.
 
+- Type: a list of mappings.
 - Default: `[]`.
 - Set in files only.
 
 | Key of each entry | Description |
 |---|---|
-| `match` | The items that belong to the store: those that match every pattern of at least one entry. Attribute names, each with a pattern for its value in which `*` matches any text. An item without the attribute does not match. |
-| `mount` | The mount path of a KV version 2 secrets engine. |
-| `name` | What errors call the store. |
-| `path` | The path of the store under the mount. |
+| `match` | The items that belong to the store: those that match every pattern of at least one entry. Attribute names, each with a pattern for its value in which `*` matches any text. An item without the attribute does not match. Required. |
+| `mount` | The mount path of a KV version 2 secrets engine. Parts separated by `/`, of letters, digits, `.`, `_`, `@` and `-`. No part is `.` or `..`. Required. |
+| `name` | What errors call the store: letters, digits, `.`, `_` and `-`, starting with a letter or a digit. Required. |
+| `path` | The path of the store under the mount. Parts separated by `/`, of letters, digits, `.`, `_`, `@` and `-`. No part is `.` or `..`. Required. |
 
 ### `vault`
 
 The OpenBao or HashiCorp Vault server that keeps the entries.
 
+- Type: a mapping.
+
 ### `vault.address`
 
 The OpenBao server: an `http://` or `https://` URL, or `unix://` followed by the path of a Unix socket.
 
+- Type: a string.
 - Required.
 - Environment: `VAULT_KEYRING_VAULT_ADDRESS`, then `BAO_ADDR`, then `VAULT_ADDR`. Flag: `--vault-address`.
 - Example: `https://openbao.example.com:8200` or `unix:///run/openbao/bao.sock`.
@@ -92,6 +110,7 @@ The OpenBao server: an `http://` or `https://` URL, or `unix://` followed by the
 
 How to authenticate to OpenBao. A layer that sets it replaces it whole. It is bound to the server in effect in the layer that set it, and is used only with that server.
 
+- Type: a mapping.
 - Required.
 - Environment: `BAO_TOKEN`, then `VAULT_TOKEN` sets a token, for the server that the matching address variable names.
 
@@ -106,22 +125,36 @@ How to authenticate to OpenBao. A layer that sets it replaces it whole. It is bo
 
 A secret that authenticates to OpenBao, read from exactly one source.
 
+- Type: a mapping.
+- Required when `vault.auth.mode` is `token`, and refused when it is `none`.
+- Set exactly one of `value`, `file`, `command`.
+
 ### `vault.auth.token.command`
 
 A command whose standard output, trimmed, is the secret. A non-zero exit fails.
 
+A program and its arguments, run without a shell. A program named with a path separator is a path; a bare name is looked up on `PATH`. It runs in the directory of the file that declared it, or the working directory when it comes from the environment or the command line.
+
+- Type: a list of strings.
 - Environment: `VAULT_KEYRING_VAULT_AUTH_TOKEN_COMMAND`. Flag: `--vault-auth-token-command`.
 
 ### `vault.auth.token.file`
 
 A file whose contents, less a trailing newline, are the secret.
 
+A file or directory path. A leading `~/` is the home directory. A relative path in a configuration file is relative to that file's directory; one from the environment or the command line is relative to the working directory.
+
+- Type: a string.
 - Environment: `VAULT_KEYRING_VAULT_AUTH_TOKEN_FILE`. Flag: `--vault-auth-token-file`.
 
 ### `vault.auth.token.timeout`
 
 How long `command` may run.
 
+A number and a unit: `ms`, `s`, `m` or `h`.
+
+- Type: a string.
+- Only together with `command`.
 - Default: `10s`.
 - Environment: `VAULT_KEYRING_VAULT_AUTH_TOKEN_TIMEOUT`. Flag: `--vault-auth-token-timeout`.
 
@@ -129,16 +162,21 @@ How long `command` may run.
 
 The secret itself. For development and tests; never offered as a command-line flag.
 
+- Type: a string.
 - Environment: `VAULT_KEYRING_VAULT_AUTH_TOKEN_VALUE`. Flag: none, because other programs can read a flag.
 
 ### `vault.ca-file`
 
 A PEM file of the certificate authorities that an `https://` server's certificate is checked against, in place of the system's. Not used for a Unix socket.
 
+A file or directory path. A leading `~/` is the home directory. A relative path in a configuration file is relative to that file's directory; one from the environment or the command line is relative to the working directory.
+
+- Type: a string.
 - Environment: `VAULT_KEYRING_VAULT_CA_FILE`. Flag: `--vault-ca-file`.
 
 ### `vault.namespace`
 
 The OpenBao namespace, sent as `X-Vault-Namespace`.
 
+- Type: a string.
 - Environment: `VAULT_KEYRING_VAULT_NAMESPACE`. Flag: `--vault-namespace`.

@@ -10,7 +10,9 @@ Every command prints its options, examples and exit codes with `--help`.
 
 Each [setting](configuration.md#settings) is also a flag of the commands that take settings, named from its path: `private.path` is `--private-path`. A flag wins over every other source.
 
-## Options of every command
+## `vault-keyring`
+
+Without a command it takes these options. `--help` also works after every command.
 
 | Option | Description |
 |---|---|

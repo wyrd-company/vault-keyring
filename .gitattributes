@@ -9,6 +9,7 @@
 # hand. List the repository's own generated paths; delete lines that do not apply.
 Cargo.lock linguist-generated=true
 pnpm-lock.yaml linguist-generated=true
+*.png binary
 docs/user/assets/*.svg linguist-generated=true
 .toha.json linguist-generated=true
 .github/actions/intentional-release/** linguist-generated=true

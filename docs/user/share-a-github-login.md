@@ -38,7 +38,7 @@ Use the login that `gh` offers by default. One made with `gh auth login --no-exp
 
 `gh` looks for a login only for accounts it knows. On each of the other machines, write `~/.config/gh/hosts.yml`. It holds the name of the account and no login:
 
-```text
+```yaml
 github.com:
   user: alice
   users:
