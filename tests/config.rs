@@ -210,6 +210,11 @@ fn a_token_that_is_out_of_place_is_not_repeated_in_a_problem() {
         format!("vault: {{ address: {{ token: hunter2 }} }}\n{private}"),
         format!("vault: {{ address: http://bao.test, auth: hunter2 }}\n{private}"),
         "private: [hunter2]".to_owned(),
+        // One long string, for want of a line break or a space.
+        format!("vault: address=http://bao.test token=hunter2\n{private}"),
+        format!("vault:\n  auth:{{mode:token,token:{{value:hunter2}}}}\n{private}"),
+        "vault: { address: hunter2 }\nprivate: { mount: 'hunter2 ', path: hunter2/ }\nidle-timeout: hunter2".to_owned(),
+        "hunter2".to_owned(),
         format!("vault: {{ address: http://bao.test, token: hunter2 }}\n{private}"),
     ] {
         let problems = user(&text).problems();

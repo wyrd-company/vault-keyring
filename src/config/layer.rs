@@ -244,7 +244,6 @@ const SOURCES: [&str; 3] = ["value", "file", "command"];
 /// Validates one layer against the schema on its own, so a broken lower
 /// layer is never hidden by a higher one.
 pub fn check(schema: &Schema, layer: &mut Layer, problems: &mut Vec<Problem>) {
-    let mut sensitive = Vec::<Vec<String>>::new();
     let mut explained = Vec::<Vec<String>>::new();
     // Schema errors, each with its path and whether it is a `oneOf` failure,
     // filtered once every secret and `auth` mapping has been explained.
@@ -252,7 +251,6 @@ pub fn check(schema: &Schema, layer: &mut Layer, problems: &mut Vec<Problem>) {
     let mut value = std::mem::take(&mut layer.value);
     visit(schema, &schema.view(&schema.root), &mut value, &mut Vec::new(), &mut |view, value, path| match schema.unit(view) {
         Unit::Secret => {
-            sensitive.push(path.to_vec());
             explained.push(path.to_vec());
             let Some(object) = value.as_object() else { return };
             let allowed: Vec<&str> = SOURCES.into_iter().filter(|source| schema.child(view, source).is_some()).collect();
@@ -265,7 +263,6 @@ pub fn check(schema: &Schema, layer: &mut Layer, problems: &mut Vec<Problem>) {
             problems.push(Problem::new(path, layer.source_of(path), message));
         }
         Unit::Auth => {
-            sensitive.push(path.to_vec());
             explained.push(path.to_vec());
             // The schema can only say that no `oneOf` branch matched; the
             // branch the `mode` names says what is wrong.
@@ -283,12 +280,8 @@ pub fn check(schema: &Schema, layer: &mut Layer, problems: &mut Vec<Problem>) {
     });
     for error in schema.validator.iter_errors(&value) {
         let path: Vec<String> = segments(error.instance_path()).collect();
-        // A mapping or list may hold a secret that is out of place, where the
-        // walk above did not find it.
-        let holds_others = error.instance().is_object() || error.instance().is_array();
-        let hidden = holds_others || sensitive.iter().any(|unit| path.starts_with(unit));
-        let message = if hidden { error.masked().to_string() } else { error.to_string() };
-        found.push((path, is_one_of(&error), message));
+        // Masked always: in a malformed file a token can be anywhere.
+        found.push((path, is_one_of(&error), error.masked().to_string()));
     }
     for (path, one_of, message) in found {
         if !(one_of && explained.contains(&path)) {
