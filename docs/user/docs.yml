@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=https://wyrd.foo/schemas/docs/v1.json
+schemaVersion: 1
+assets:
+  - assets/favicon.svg
+  - assets/logo-dark.svg
+  - assets/logo.svg
+  - assets/social-image.png
+  - assets/stores.png
+  - examples/config.yml
+  - schemas/configuration.schema.json
+products:
+  vault-keyring:
+    name: vault-keyring
+    version: 0.0.0
+    docs-version: 0.0.0
+    tagline: A Linux keyring that keeps its entries in OpenBao or HashiCorp Vault.
+    blurb: >-
+      Programs such as gh keep your logins off the disk when the machine has a keyring. Containers and remote workspaces rarely have one. vault-keyring gives them one that outlives the machine, and lets you sign in once and use the login on every machine you choose.
+    status: preview
+    logo: assets/logo.svg
+    logo-dark: assets/logo-dark.svg
+    favicon: assets/favicon.svg
+    social-image: assets/social-image.png
+    category: Agent Infrastructure
+    highlights:
+      - Works with gh, Docker's credential helper, secret-tool, Python's keyring and other programs as they are.
+      - Keeps nothing on disk, so a rebuilt machine finds its logins again.
+      - Shares the logins you choose between machines, and OpenBao policy decides which machines take part.
+      - Keeps a machine with an out-of-date GitHub login from deleting the renewed one.
+      - Runs only while a program uses it, and never asks for a password.
+    media:
+      - src: assets/stores.png
+        caption: Each machine keeps its own logins in a private store, and the logins you share in a store that both use.
+        alt: Two machines beside OpenBao. Each is joined to its own private store, and both are joined to one shared store.
+    kinds:
+      - kind: cli
+        install:
+          - method: homebrew
+            os: [linux]
+            command: brew install wyrd-company/tools/vault-keyring
+    nav:
+      - section: Users
+        groups:
+          - group: Tutorials
+            pages: [getting-started]
+          - group: How-to guides
+            pages: [install, share-a-github-login, keep-docker-logins]
+          - group: Explanation
+            pages: [where-logins-live]
+      - section: Administration
+        groups:
+          - group: How-to guides
+            pages: [set-up-openbao]
+      - section: References
+        groups:
+          - group: References
+            pages: [command-line, configuration]

@@ -24,7 +24,7 @@ Programs such as `gh` keep your logins off the disk when the machine has a keyri
 ## Prerequisites
 
 - Linux with a D-Bus session bus. `echo $DBUS_SESSION_BUS_ADDRESS` prints its address.
-- An OpenBao or HashiCorp Vault server with a KV version 2 secrets engine, and [a policy](docs/openbao-policy.md) for the machine.
+- An OpenBao or HashiCorp Vault server with a KV version 2 secrets engine, and [a policy](https://wyrd.foo/docs/vault-keyring/set-up-openbao) for the machine.
 
 ## Install
 
@@ -58,38 +58,13 @@ printf hunter2 | secret-tool store --label='An example' service example
 secret-tool lookup service example
 ```
 
-`vault-keyring config show` prints the settings in use and where each one came from. [docs/examples/config.yml](docs/examples/config.yml) has every part of a configuration, and `vault-keyring serve --help` lists the settings.
+## Documentation
 
-## Share a GitHub login
-
-Add a shared store to the configuration of every machine, with your GitHub user name. The same configuration works everywhere, because a machine that OpenBao does not [grant the store](docs/openbao-policy.md) leaves it out:
-
-```yaml
-shared:
-  - name: alice
-    mount: kv
-    path: keyrings/people/alice
-    match:
-      - service: "gh:_refreshable:*"
-        username: alice
-```
-
-Sign in on one machine with `gh auth login`. The other machines need the account's name, and no login, in `~/.config/gh/hosts.yml`:
-
-```yaml
-github.com:
-  user: alice
-  users:
-    alice:
-```
-
-To sign out everywhere, run `gh auth logout` on one machine. If another machine renews the login at the same moment, the login can stay, although `gh` reports success. This removes it on any machine that has the shared store:
-
-```sh
-secret-tool clear service gh:_refreshable:github.com username alice
-```
-
-`gh auth login --no-expiring` makes a login of another kind, which stays on its machine.
+- [Getting started](https://wyrd.foo/docs/vault-keyring/getting-started), with a throwaway server
+- [Share a GitHub login between machines](https://wyrd.foo/docs/vault-keyring/share-a-github-login)
+- [Keep Docker logins in the keyring](https://wyrd.foo/docs/vault-keyring/keep-docker-logins)
+- [Where your logins live](https://wyrd.foo/docs/vault-keyring/where-logins-live)
+- [Configuration](https://wyrd.foo/docs/vault-keyring/configuration) and [command line](https://wyrd.foo/docs/vault-keyring/command-line)
 
 ## What it does not protect against
 

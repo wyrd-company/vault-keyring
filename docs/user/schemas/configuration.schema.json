@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wyrd-company/vault-keyring/blob/main/docs/specifications/configuration.schema.json",
+  "title": "vault-keyring configuration",
+  "description": "The settings of vault-keyring, read from `/etc/vault-keyring/config.yml` and then `~/.config/vault-keyring/config.yml`. Every layer (a file, the environment, the command line) validates against this schema on its own. The settings marked `x-vault-keyring-required` must be set once the layers are merged.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "vault": {
+      "description": "The OpenBao or HashiCorp Vault server that keeps the entries.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/vault-address",
+          "x-vault-keyring-required": true,
+          "x-vault-keyring-aliases": [
+            "BAO_ADDR",
+            "VAULT_ADDR"
+          ]
+        },
+        "namespace": {
+          "description": "The OpenBao namespace, sent as `X-Vault-Namespace`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "ca-file": {
+          "description": "A PEM file of the certificate authorities that an `https://` server's certificate is checked against, in place of the system's. Not used for a Unix socket.",
+          "$ref": "#/$defs/path"
+        },
+        "auth": {
+          "$ref": "#/$defs/vault-auth",
+          "x-vault-keyring-required": true,
+          "x-vault-keyring-token-aliases": [
+            "BAO_TOKEN",
+            "VAULT_TOKEN"
+          ]
+        }
+      }
+    },
+    "private": {
+      "description": "The store that belongs to this machine alone. Its path is different on every machine.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mount": {
+          "description": "The mount path of a KV version 2 secrets engine.",
+          "$ref": "#/$defs/vault-path",
+          "x-vault-keyring-required": true,
+          "examples": [
+            "kv"
+          ]
+        },
+        "path": {
+          "description": "The path of the store under the mount.",
+          "$ref": "#/$defs/vault-path",
+          "x-vault-keyring-required": true,
+          "examples": [
+            "keyrings/machines/sample"
+          ]
+        }
+      }
+    },
+    "shared": {
+      "description": "The stores that several machines use. An item belongs to the first one that OpenBao gives this machine and whose rules match it, and otherwise to the private store.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "mount",
+          "path",
+          "match"
+        ],
+        "properties": {
+          "name": {
+            "description": "What errors call the store: letters, digits, `.`, `_` and `-`, starting with a letter or a digit.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          },
+          "mount": {
+            "description": "The mount path of a KV version 2 secrets engine.",
+            "$ref": "#/$defs/vault-path"
+          },
+          "path": {
+            "description": "The path of the store under the mount.",
+            "$ref": "#/$defs/vault-path"
+          },
+          "match": {
+            "description": "The items that belong to the store: those that match every pattern of at least one entry.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "description": "Attribute names, each with a pattern for its value in which `*` matches any text. An item without the attribute does not match.",
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "idle-timeout": {
+      "description": "How long the process stays after the last request, when no program is using it.",
+      "$ref": "#/$defs/duration",
+      "default": "60s"
+    },
+    "request-timeout": {
+      "description": "How long one request to OpenBao may take.",
+      "$ref": "#/$defs/duration",
+      "default": "5s"
+    }
+  },
+  "$defs": {
+    "path": {
+      "description": "A file or directory path. A leading `~/` is the home directory. A relative path in a configuration file is relative to that file's directory; one from the environment or the command line is relative to the working directory.",
+      "type": "string",
+      "minLength": 1
+    },
+    "duration": {
+      "description": "A number and a unit: `ms`, `s`, `m` or `h`.",
+      "type": "string",
+      "pattern": "^[0-9]+(ms|s|m|h)$"
+    },
+    "command": {
+      "description": "A program and its arguments, run without a shell. A program named with a path separator is a path; a bare name is looked up on `PATH`. It runs in the directory of the file that declared it, or the working directory when it comes from the environment or the command line.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "prefixItems": [
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "vault-address": {
+      "description": "The OpenBao server: an `http://` or `https://` URL, or `unix://` followed by the path of a Unix socket.",
+      "type": "string",
+      "pattern": "^(https?://[^\\s/?#]+([/?#]\\S*)?|unix://\\S.*)$",
+      "examples": [
+        "https://openbao.example.com:8200",
+        "unix:///run/openbao/bao.sock"
+      ]
+    },
+    "vault-path": {
+      "description": "Parts separated by `/`, of letters, digits, `.`, `_`, `@` and `-`. No part is `.` or `..`.",
+      "type": "string",
+      "pattern": "^(?!\\.\\.?(/|$))[A-Za-z0-9._@-]+(/(?!\\.\\.?(/|$))[A-Za-z0-9._@-]+)*$"
+    },
+    "vault-auth": {
+      "description": "How to authenticate to OpenBao. A layer that sets it replaces it whole. It is bound to the server in effect in the layer that set it, and is used only with that server.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "description": "`none` for a socket that authenticates its caller, or `token` for a token.",
+          "enum": [
+            "none",
+            "token"
+          ]
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "oneOf": [
+        {
+          "description": "No authentication, for a socket that authenticates its caller.",
+          "properties": {
+            "mode": {
+              "const": "none"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "description": "A token.",
+          "properties": {
+            "mode": {
+              "const": "token"
+            },
+            "token": {
+              "$ref": "#/$defs/secret"
+            }
+          },
+          "required": [
+            "token"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "secret": {
+      "description": "A secret that authenticates to OpenBao, read from exactly one source.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "description": "The secret itself. For development and tests; never offered as a command-line flag.",
+          "type": "string"
+        },
+        "file": {
+          "description": "A file whose contents, less a trailing newline, are the secret.",
+          "$ref": "#/$defs/path"
+        },
+        "command": {
+          "description": "A command whose standard output, trimmed, is the secret. A non-zero exit fails.",
+          "$ref": "#/$defs/command"
+        },
+        "timeout": {
+          "description": "How long `command` may run.",
+          "$ref": "#/$defs/duration",
+          "default": "10s"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "file"
+          ]
+        },
+        {
+          "required": [
+            "command"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "timeout": [
+          "command"
+        ]
+      }
+    }
+  }
+}

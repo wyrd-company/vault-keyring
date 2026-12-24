@@ -1,5 +1,5 @@
 //! The KV version 2 store against an OpenBao development server, with the
-//! policy that `docs/openbao-policy.md` gives. `task test:openbao` starts the
+//! policy that `docs/user/set-up-openbao.md` gives. `task test:openbao` starts the
 //! server and removes it.
 
 use std::sync::Arc;

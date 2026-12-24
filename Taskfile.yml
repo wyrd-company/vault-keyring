@@ -87,8 +87,13 @@ tasks:
       - rumdl fmt .
       - ryl format .
 
+  docs:generate:
+    desc: Write the command-line definition and the reference pages in docs/user from the program's definitions
+    cmds:
+      - VAULT_KEYRING_BLESS=1 cargo test --locked --test user_docs the_generated_reference_is_committed
+
   brand:
-    desc: Write the logo, favicon and social images from DESIGN.md; needs Node.js and pnpm
+    desc: Write the logo, favicon, social images and diagram from DESIGN.md; needs Node.js and pnpm
     dir: scripts/brand
     cmds:
       - pnpm install --frozen-lockfile
