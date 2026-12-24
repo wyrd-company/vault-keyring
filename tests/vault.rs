@@ -8,12 +8,30 @@ use reqwest::Method;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, UnixListener};
 use vault_keyring::config::{self, Inputs, SecretSetting, SecretSource};
+use vault_keyring::item::{Attributes, ItemId};
+use vault_keyring::store::kv::KvStore;
+use vault_keyring::store::{Store, StoreError};
 use vault_keyring::vault::{VaultAddress, VaultAuth, VaultConnection};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The requests a stand-in for OpenBao received: the first line and headers.
 type Requests = Arc<Mutex<Vec<String>>>;
+
+/// Answers every request with a status and `body`.
+async fn serve_answer(status: &'static str, body: &'static str) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let mut request = [0; 4096];
+            let _ = tokio::io::AsyncReadExt::read(&mut stream, &mut request).await;
+            let answer = format!("HTTP/1.1 {status}\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}", body.len());
+            let _ = stream.write_all(answer.as_bytes()).await;
+        }
+    });
+    address
+}
 
 /// Answers one connection's requests with 200, or 403 to the token `old`.
 async fn answer(stream: impl AsyncRead + AsyncWrite + Unpin, requests: Requests) {
@@ -122,4 +140,30 @@ async fn a_token_that_is_refused_is_read_again() {
     assert_eq!(requests.lock().unwrap().len(), 1, "the same token is not sent twice");
     std::fs::write(&file, "new\n").unwrap();
     assert_eq!(client.send(Method::GET, "a", None).await.unwrap().status, 200);
+}
+
+#[tokio::test]
+async fn only_openbao_s_own_answer_says_that_nothing_is_there() {
+    let id = ItemId::of(&Attributes::new());
+    for (body, is_absence) in [
+        (r#"{"errors":[]}"#, true),
+        ("<html>404 page not found</html>", false),
+        ("", false),
+        ("{}", false),
+        (r#"{"errors":["no handler for route"]}"#, false),
+        (r#"{"errors":[],"message":"not found"}"#, false),
+    ] {
+        let address = VaultAddress::parse(&serve_answer("404 Not Found", body).await).unwrap();
+        let connection = VaultConnection { address, namespace: None, ca_file: None, auth: VaultAuth::None };
+        let client = Arc::new(connection.client(TIMEOUT).unwrap());
+        let store = KvStore::new(client, "kv".to_owned(), "a".to_owned(), "the private store".to_owned());
+        let (listed, read) = (store.list().await, store.read(&id).await);
+        if is_absence {
+            assert_eq!(listed.unwrap(), Some(vec![]));
+            assert_eq!(read.unwrap().version, 0);
+        } else {
+            assert!(matches!(listed, Err(StoreError::Failed(_))), "{body}: {listed:?}");
+            assert!(matches!(read, Err(StoreError::Failed(_))), "{body}: {read:?}");
+        }
+    }
 }

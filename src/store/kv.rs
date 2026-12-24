@@ -40,8 +40,7 @@ impl KvStore {
         let answer = self.send("list the entries", Method::GET, &format!("{}/metadata/{}/?list=true", self.mount, self.path), None).await?;
         match answer.response.status {
             StatusCode::FORBIDDEN => Ok(None),
-            // An empty store has no path to list, and says so with no errors.
-            StatusCode::NOT_FOUND if answer.errors().is_empty() => Ok(Some(Vec::new())),
+            StatusCode::NOT_FOUND if answer.says_nothing_is_there() => Ok(Some(Vec::new())),
             status if status.is_success() => {
                 let listing: Listing = answer.json()?;
                 Ok(Some(listing.data.keys.iter().filter_map(|name| ItemId::parse(name)).collect()))
@@ -56,10 +55,13 @@ impl KvStore {
         // that has metadata and no data, both answer 404. The first says which
         // version it is at, and a write has to name that version.
         let missing = answer.response.status == StatusCode::NOT_FOUND;
-        if missing && !answer.errors().is_empty() || !missing && !answer.response.status.is_success() {
+        if missing && answer.says_nothing_is_there() {
+            return Ok(Record { version: 0, item: None });
+        }
+        if !missing && !answer.response.status.is_success() || missing && !answer.errors().is_empty() {
             return Err(answer.refusal());
         }
-        let Some(data) = answer.json::<ReadAnswer>()?.data else { return Ok(Record { version: 0, item: None }) };
+        let data = answer.json::<ReadAnswer>()?.data;
         let item = match data.data {
             Some(stored) if !missing => {
                 stored.into_item().map_err(|()| self.failed(&format!("read {id}"), "the record is not an entry"))?
@@ -139,11 +141,17 @@ impl Answer<'_> {
             .map_err(|_| self.store.failed(&self.doing, "OpenBao's answer is not in the form it should have"))
     }
 
+    /// Whether a 404 is OpenBao's own for a path with nothing at it: an empty
+    /// list of errors, and nothing else. A proxy's 404, or one for a path
+    /// that OpenBao does not serve, says something else.
+    fn says_nothing_is_there(&self) -> bool {
+        serde_json::from_slice::<serde_json::Value>(&self.response.body).is_ok_and(|answer| answer == json!({ "errors": [] }))
+    }
+
     /// OpenBao's messages, which never echo a request's body.
     fn errors(&self) -> Vec<String> {
         #[derive(Deserialize)]
         struct Errors {
-            #[serde(default)]
             errors: Vec<String>,
         }
         serde_json::from_slice::<Errors>(&self.response.body).map(|answer| answer.errors).unwrap_or_default()
@@ -169,7 +177,7 @@ struct Keys {
 
 #[derive(Deserialize)]
 struct ReadAnswer {
-    data: Option<ReadData>,
+    data: ReadData,
 }
 
 #[derive(Deserialize)]
