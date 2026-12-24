@@ -1,8 +1,8 @@
 version: "3"
 
 # The same task name means the same thing in every repository: see the
-# repository standard, under Automation. `task check` runs what CI runs, less
-# the tests that need Docker.
+# repository standard, under Automation. `task check` runs everything CI runs.
+# CI runs the three groups of tests as jobs of their own, at the same time.
 
 vars:
   CLIENTS_IMAGE: vault-keyring-clients:dev
@@ -17,7 +17,7 @@ tasks:
   setup:
     desc: Install the tools the other tasks run, and the git hooks
     cmds:
-      - npm install --global @evilmartians/lefthook
+      - npm install --global @evilmartians/lefthook@2.3.3
       - cargo install --locked cargo-deny@0.22.3 rumdl@0.4.2 ryl@0.30.1
       - lefthook install
 
@@ -27,6 +27,13 @@ tasks:
       - cargo build --release --locked
 
   test:
+    desc: Run every test; needs dbus-daemon and Docker
+    cmds:
+      - task: test:rust
+      - task: test:openbao
+      - task: test:clients
+
+  test:rust:
     desc: Run the tests that need only dbus-daemon
     cmds:
       - cargo test --locked
@@ -81,7 +88,7 @@ tasks:
       - ryl format .
 
   check:
-    desc: Run what CI runs, less the tests that need Docker
+    desc: Run everything CI runs
     cmds:
       - task: lint
       - task: test

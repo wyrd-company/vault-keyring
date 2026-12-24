@@ -26,9 +26,11 @@ jobs:
           tool: cargo-deny@0.22.3
       - run: pipx install rumdl==0.4.2
       - run: pipx install ryl==0.30.1
-      - run: task check
+      - run: task lint
+      - run: task test:rust
+      - run: task build
 
-  # The store against an OpenBao development server, which needs Docker and so is not part of `task check`.
+  # The store against an OpenBao development server, in Docker.
   openbao:
     runs-on: ubuntu-24.04
     steps:
