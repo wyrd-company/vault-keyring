@@ -1,6 +1,6 @@
 [package]
 name = "vault-keyring"
-version = "0.0.0"
+version = "0.1.0"
 description = "A Linux keyring that keeps its entries in OpenBao or HashiCorp Vault"
 license = "Apache-2.0"
 repository = "https://github.com/wyrd-company/vault-keyring"

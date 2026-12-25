@@ -11,8 +11,8 @@ assets:
 products:
   vault-keyring:
     name: vault-keyring
-    version: 0.0.0
-    docs-version: 0.0.0
+    version: 0.1.0
+    docs-version: 0.1.0
     tagline: A Linux keyring that keeps its entries in OpenBao or HashiCorp Vault.
     blurb: >-
       Programs such as gh keep your logins off the disk when the machine has a keyring. Containers and remote workspaces rarely have one. vault-keyring gives them one that outlives the machine, and lets you sign in once and use the login on every machine you choose.
