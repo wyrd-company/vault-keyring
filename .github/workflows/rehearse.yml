@@ -236,8 +236,8 @@ jobs:
         with:
           release: ${{ needs.version.outputs.tag }}
           version: ${{ needs.version.outputs.formula-version }}
-          files-directory: ${{ runner.temp }}/staged/github-release
           output: ${{ runner.temp }}/homebrew-formula/vault-keyring.rb
+          files-directory: ${{ runner.temp }}/staged/github-release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rehearsal-homebrew-formula
